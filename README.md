@@ -27,7 +27,7 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 | Hierarchy | Region `Israel` → Site `Tel Aviv` → Location `DC01` → `Server-Room-01` → `POD-1`, `POD-2` → rows `POD<n>-ROW-A/B` (no separate electrical room, no building/floor layer) |
 | Racks | 2 PODs × 2 rows × 2 racks = 8 racks, named `POD<pod>-ROW-<row>-<nn>` (e.g. `POD1-ROW-A-A01`) |
 | Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U, rear, vertical — A right side, B left side) |
-| Network | Core pair, one in the first rack of each POD (`<rack>-CORE`). Each ToR has 2 uplinks, one to each Core. No spine layer. |
+| Network | Core pair, one in the first rack of each POD (`<rack>-CORE`). Each ToR has 2 uplinks, one to each Core. |
 | Power | Two fully separate sides, A and B, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU** |
 
 Full naming conventions and the IT Advisor mapping are in [docs/design.md](docs/design.md).
@@ -72,7 +72,7 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 | Home router | Physical | `192.168.1.1` (gateway) |
 | `dc-lab-srv` | Ubuntu Server 26.04 LTS VM, Docker | `192.168.1.80` |
 | EVE-NG | VM | `192.168.1.81` |
-| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A01-CORE` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
+| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A05-CORE` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
 | `POD1-ROW-A-A01-TOR` / `POD1-ROW-A-A02-TOR` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.99` (intentionally **not** in NetBox, the discovery target) |
 
