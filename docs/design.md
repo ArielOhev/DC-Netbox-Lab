@@ -14,7 +14,7 @@ One small but realistic data center, `DC01`, in Tel Aviv:
 - A full **A/B power chain** from the UPS down to the rack PDU, modeled on how a real busway (e.g. Starline track busway) feeds racks through tap-off boxes
 - A **Core switch pair**, with every ToR dual-homed to both Cores
 
-NetBox is the Source of Truth. Python and Ansible write to it, and NetAlertX finds live devices that were never documented.
+NetBox is the Source of Truth. Python and Ansible write to it, and NetBox's own **Diode** discovery service finds live devices that were never documented — no third-party scanner needed.
 
 ---
 
@@ -154,7 +154,7 @@ The full lab runs on one desktop in VMware Workstation, bridged (VMnet0) onto th
 
 All lab components use fixed addresses in **`192.168.1.80`–`192.168.1.99`**. The range is reserved on the home router (outside the DHCP pool), so no home device can take a lab address.
 
-NetAlertX scans the whole `/24` because ARP discovery needs it, but the diff script only reports `192.168.1.80`–`.99`. Home phones and PCs never reach the onboarding templates, the repository or the video.
+Diode's Network Discovery backend scans a configured range for live hosts with no login needed. Its scope is set to `192.168.1.80`–`.99` only (not the whole `/24`), so home phones and PCs never reach NetBox, the repository or the video.
 
 ### Hosts and addresses
 
@@ -167,12 +167,15 @@ NetAlertX scans the whole `/24` because ARP discovery needs it, but the diff scr
 | `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 | ~1 GB | Vlan197 | `.99` |
 
-Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched. `Switch_Test` is intentionally **not** in NetBox: it is the undocumented device that NetAlertX must find.
+Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched. `Switch_Test` is intentionally **not** in NetBox: it is the undocumented device that Diode must find.
 
 ### Containers on dc-lab-srv
 
-- **NetBox 4.x** from the official `netbox-docker` project, on port `8000`, with a pinned version so the lab rebuilds identically later.
-- **NetAlertX** with `network_mode: host`, on port `20211`, scanning `192.168.1.0/24` through the bridged interface. Docker bridge networking blocks ARP scans, so host networking is required.
+- **NetBox** from the official `netbox-docker` project (pinned `5.1.2`, NetBox v4.7), on port `8000`.
+- **NetBox Diode server** (self-hosted, Community tier) — accepts discovered data and writes it into NetBox through the `netboxlabs-diode-netbox-plugin`.
+- **Orb agent** (NetBox Discovery) — runs Network Discovery against `192.168.1.80`–`.99` (finds any live IP, no credentials) and Device Discovery with the `ios` NAPALM driver against the known Cisco IOSvL2 switches (SSH login, pulls real facts like hostname and serial straight into NetBox).
+
+Adding the Diode plugin and Topology View (below) means the NetBox image is no longer pulled as-is — it is **built from a small `Dockerfile`** in `docker/` that starts from the pinned upstream image and adds `plugin-requirements.txt` + `configuration/plugins.py`, same pattern the course uses.
 
 ### API access
 
@@ -187,7 +190,7 @@ Python builds `DC1` from scratch and compares data sources. Ansible uses NetBox 
 | Task | Tool | Why |
 | :--- | :--- | :--- |
 | Load all of `DC1` from YAML (site, racks, devices, power, cables) | Python (`pynetbox`) | Many objects with dependencies; easy to show idempotency with a created / updated / unchanged summary |
-| Diff NetAlertX against NetBox and generate an onboarding template | Python | Comparison logic across two APIs |
+| Review what Diode discovered and reconcile it into `DC1` | Python / NetBox UI | Diode writes to a staging area; a human or script decides what to merge |
 | VLANs, prefixes, management IPs | Ansible (`netbox.netbox`) | Small, readable day-to-day changes |
 | Onboard a single device from a template | Ansible | How a DC engineer adds a device on day 2 |
 | Dynamic inventory and audit report | Ansible (`nb_inventory`) | Pulls switches by site, role and model with no static hosts file |
@@ -232,11 +235,11 @@ The full power chain, uplinks from every ToR to both Cores, VLAN 197, prefix `19
 - [ ] `ansible-inventory --graph` shows the groups from NetBox
 - [ ] The report lists name, rack, U position, serial number and IP for each switch
 
-### Stage 6 — Discovery with NetAlertX
-NetAlertX on host networking, the diff script and template, then an Ansible playbook that onboards the device from the template.
-- [ ] NetAlertX detects `Switch_Test` (`192.168.1.99`)
-- [ ] The script flags it as missing from NetBox, generates a template, and ignores everything outside `.80`–`.99`
-- [ ] After filling the template and running the playbook, a re-scan reports 0 gaps
+### Stage 6 — Discovery with NetBox Diode
+Diode server + Orb agent (Network Discovery on `.80`–`.99`, Device Discovery with the `ios` driver on the known switches), reconciled into `DC1`.
+- [ ] Diode's Network Discovery detects `Switch_Test` (`192.168.1.99`) is alive and not in NetBox
+- [ ] Device Discovery with the `ios` driver logs into `Switch_Test` over SSH and pulls real facts (hostname, serial) into NetBox automatically
+- [ ] A re-scan after reconciling reports 0 gaps in `.80`–`.99`
 
 ### Stage 7 — Documentation & demo video
 Screenshots, the power diagram in `docs/`, a complete README, and a demo video.
@@ -251,4 +254,17 @@ Screenshots, the power diagram in `docs/`, a complete README, and a demo video.
 2. Running the Python script that builds `DC1` from scratch, then a second run showing 0 changes.
 3. A rack elevation, and a power trace from a ToR up to its Power Panel.
 4. An Ansible playbook producing an audit report from NetBox.
-5. Powering on `Switch_Test` in EVE-NG, NetAlertX discovering it, and the generated onboarding template.
+5. Powering on `Switch_Test` in EVE-NG, Diode's Network Discovery flagging it as unknown, and Device Discovery pulling it into NetBox automatically with real facts.
+6. The Topology View plugin showing the DC1 power chain (UPS → busway → tap-off panels → PDUs) and the ToR/Core cabling.
+
+---
+
+## 9. Plugins
+
+Two plugins from the course are added, both via the same custom `Dockerfile` build described in [section 5](#5-lab-environment):
+
+| Plugin | Added? | Why |
+| :--- | :--- | :--- |
+| **Topology View** | Yes, in Stage 4 | Visualizes exactly what we model: power panels, power feeds, PDUs, and ToR↔Core cabling. Needs the Stage 4 cabling/power data to show anything, so it's added once that data exists — useful for screenshots and the demo video from Stage 4 onward. |
+| **NetBox Diode** | Yes, in Stage 6 | Replaces NetAlertX for discovery (see [section 1](#1-scope) and Stage 6 above) — native to NetBox, no second scanning tool to run. |
+| **BGP Plugin** | No | `DC1`'s network is plain L2 (ToR dual-homed to both Cores, no routing protocol, no spine). The BGP plugin models ASNs and BGP sessions, which don't exist in this design — adding it would model nothing real. |

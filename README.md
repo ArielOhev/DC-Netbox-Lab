@@ -1,7 +1,7 @@
 # DC-Netbox-Lab
 
 > **Automated Data Center Infrastructure Management (DCIM) lab**
-> NetBox as the Source of Truth for a small data center (`DC1`), provisioned with **Python (`pynetbox`)** and **Ansible (`netbox.netbox`)**, with live network discovery by **NetAlertX** against devices running in **EVE-NG**.
+> NetBox as the Source of Truth for a small data center (`DC1`), provisioned with **Python (`pynetbox`)** and **Ansible (`netbox.netbox`)**, with live network discovery by NetBox's own **Diode** service against devices running in **EVE-NG**.
 
 > 🚧 **Work in progress.** See the [roadmap](#roadmap) for what is built so far.
 >
@@ -16,7 +16,7 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 1. **NetBox as the single Source of Truth.** One data center, `DC1`, modeled the way a DC engineer sees it: building, floor, server room and electrical room, 2 PODs with 4 racks each, rack elevations, full A/B power chain, uplink cabling and management IPAM.
 2. **Idempotent bulk provisioning with Python.** `pynetbox` scripts load the whole of `DC1` from YAML files. A second run reports `0 created, 0 updated`.
 3. **Day-2 operations with Ansible.** The `netbox.netbox` collection handles VLANs, prefixes, management IPs and single-device onboarding, and `nb_inventory` builds a dynamic inventory for audit reports.
-4. **Discovery of undocumented devices.** NetAlertX scans the lab network, a Python diff compares it to NetBox, and any live device that is missing (like `Switch_Test`) gets an onboarding template.
+4. **Discovery of undocumented devices.** NetBox's own Diode service (server + Orb agent) scans the lab range and finds any live device that is missing (like `Switch_Test`), then pulls its real facts straight into NetBox over SSH — no third-party scanner.
 
 ---
 
@@ -58,7 +58,7 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 |  |  DC1-CORE-01/02  .91 / .92   |    |                                |  |
 |  |  DC1-P1-A01/A02-TOR .93/.94  |    |  Docker:                       |  |
 |  |  Switch_Test     .99         |    |   - NetBox (netbox-docker)     |  |
-|  |  (Vlan197 -> Cloud0/pnet0)   |    |   - NetAlertX (host network)   |  |
+|  |  (Vlan197 -> Cloud0/pnet0)   |    |   - NetBox Diode (discovery)   |  |
 |  +--------------+---------------+    |  Python (pynetbox) + Ansible   |  |
 |                 |                    +---------------+----------------+  |
 |                 +----------- Bridged LAN ------------+                   |
@@ -78,7 +78,7 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 
 Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched.
 
-NetAlertX scans the full `/24` (ARP needs it), but the diff script only reports addresses in `192.168.1.80`–`.99`.
+Diode's Network Discovery is scoped to `192.168.1.80`–`.99` only, so it never touches the rest of the home `/24`.
 
 ---
 
@@ -87,7 +87,7 @@ NetAlertX scans the full `/24` (ARP needs it), but the diff script only reports 
 | Task | Tool |
 | :--- | :--- |
 | Build all of `DC1` from YAML (sites, racks, devices, power, cables) | Python (`pynetbox`) |
-| Diff NetAlertX against NetBox and generate onboarding templates | Python |
+| Reconcile what Diode discovered into `DC1` | Python / NetBox UI |
 | VLANs, prefixes, management IPs | Ansible (`netbox.netbox`) |
 | Onboard a single device from a template | Ansible |
 | Dynamic inventory and audit reports | Ansible (`nb_inventory`) |
@@ -100,12 +100,12 @@ Both read the same files in `data/` and the same token from `.env`.
 
 ```text
 DC-Netbox-Lab/
-├── docker/            # netbox.sh + compose override for netbox-docker (pinned), NetAlertX later
+├── docker/            # netbox.sh + compose override for netbox-docker (pinned), Diode/Topology View build later
 ├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
 ├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
 ├── playbooks/         # Ansible playbooks: IPAM, onboarding, audit reports
 ├── inventory/         # Ansible nb_inventory configuration
-├── discovery/         # NetAlertX vs. NetBox diff and onboarding template generator
+├── discovery/         # Diode reconciliation helpers (see docs/design.md)
 ├── docs/
 │   ├── design.md      # DC1 design reference
 │   └── images/        # Screenshots and diagrams
@@ -127,7 +127,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 8 rack elevations populated.
 - [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
 - [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.
-- [ ] **Stage 6 — Discovery with NetAlertX:** detect `Switch_Test`, generate a template, onboard it with Ansible. *Check:* re-scan shows 0 gaps.
+- [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
 
 ---
