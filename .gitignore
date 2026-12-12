@@ -1,0 +1,37 @@
+# Secrets - NEVER commit .env or keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Ansible
+*.retry
+collections/ansible_collections/
+
+# Local outputs (discovery results may contain home-network data)
+discovery/output/
+reports/
+*.log
+
+# Docker local data
+docker/netbox-docker/
+docker/volumes/
+docker/docker-compose.override.yml
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
