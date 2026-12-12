@@ -96,7 +96,7 @@ Both read the same files in `data/` and the same token from `.env`.
 
 ```text
 DC-Netbox-Lab/
-├── docker/            # NetBox (official netbox-docker, pinned version) and NetAlertX setup
+├── docker/            # netbox.sh + compose override for netbox-docker (pinned), NetAlertX later
 ├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
 ├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
 ├── playbooks/         # Ansible playbooks: IPAM, onboarding, audit reports
@@ -116,7 +116,7 @@ DC-Netbox-Lab/
 
 Each stage is closed only after its check passes on the lab server.
 
-- [ ] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
+- [x] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
 - [ ] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
 - [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 8 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 8 rack elevations populated.
@@ -140,13 +140,42 @@ Each stage is closed only after its check passes on the lab server.
 ```bash
 git clone https://github.com/ArielOhev/DC-Netbox-Lab.git
 cd DC-Netbox-Lab
+```
 
-cp .env.example .env        # then edit .env with your NetBox URL and token
+### 1. Run NetBox in Docker
+
+NetBox runs from the official [netbox-docker](https://github.com/netbox-community/netbox-docker) project, pinned to release `5.1.2` (NetBox v4.7). The upstream code is downloaded into `docker/netbox-docker/`, which is git-ignored, and this repo only keeps its own [`docker-compose.override.yml`](docker/docker-compose.override.yml) (port `8000`, auto-restart).
+
+```bash
+./docker/netbox.sh install     # download netbox-docker and generate random passwords/keys
+./docker/netbox.sh up          # pull images, start, wait until healthy
+./docker/netbox.sh superuser   # create the admin user
+```
+
+`install` replaces every default password and key in netbox-docker's `env/*.env` files with random values, because the upstream defaults are public.
+
+Other commands: `./docker/netbox.sh status | logs | down`.
+
+### 2. Create an API token (v2)
+
+In the NetBox UI (`http://192.168.1.80:8000`): user menu → **API Tokens** → **Add a Token** → keep **Version v2** → **Create**, then copy the token. It is shown only once and starts with `nbt_`.
+
+### 3. Python and Ansible environment
+
+```bash
+cp .env.example .env        # then set NETBOX_TOKEN in .env
 
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ansible-galaxy collection install -r requirements.yml
+```
+
+### 4. Check
+
+```bash
+python scripts/check_netbox.py             # Python (pynetbox) reaches the API
+ansible-playbook playbooks/check_netbox.yml  # Ansible reaches the API
 ```
 
 ---

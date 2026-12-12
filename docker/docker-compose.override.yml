@@ -1,0 +1,20 @@
+# DC-Netbox-Lab overrides for the official netbox-docker project.
+# docker/netbox.sh copies this file into docker/netbox-docker/ before every start,
+# where Docker Compose picks it up automatically. No secrets in this file.
+services:
+  netbox:
+    ports:
+      - "8000:8080"   # NetBox UI and API: http://192.168.1.80:8000
+    restart: unless-stopped
+    healthcheck:
+      # First start runs all DB migrations, which can take longer than the
+      # upstream 90s on a small VM. Failures during this window are ignored.
+      start_period: 600s
+  netbox-worker:
+    restart: unless-stopped
+  postgres:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  redis-cache:
+    restart: unless-stopped
