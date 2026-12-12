@@ -26,6 +26,7 @@ reports/
 
 # Docker local data
 docker/netbox-docker/
+docker/backups/
 docker/volumes/
 
 # IDE / OS
