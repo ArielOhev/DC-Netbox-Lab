@@ -1,0 +1,23 @@
+# Adds our plugins on top of the pinned upstream NetBox image. A plugin is a
+# Python package that must be installed inside the image and registered in
+# configuration/plugins.py before NetBox starts, so it can't be added to the
+# stock image at runtime - this is why we build our own image instead of
+# just pulling netboxcommunity/netbox.
+#
+# Built from inside docker/netbox-docker/ by docker/netbox.sh build (which
+# copies this file, plugin-requirements.txt and configuration/plugins.py
+# there first). Keep this tag in sync with NETBOX_DOCKER_VERSION in netbox.sh.
+FROM docker.io/netboxcommunity/netbox:v4.7-5.1.2
+
+COPY plugin-requirements.txt /opt/netbox/
+RUN /usr/local/bin/uv pip install -r /opt/netbox/plugin-requirements.txt
+
+# netbox-topology-views ships static icon files that must be collected at
+# build time. collectstatic needs PLUGINS set and a SECRET_KEY to start
+# Django - neither is available yet during a build (the real
+# /etc/netbox/config volume and env/netbox.env only exist once the container
+# actually starts), so we copy our configuration in temporarily and use a
+# throwaway key. The real config from the volume mount takes over at runtime.
+COPY configuration/configuration.py configuration/plugins.py /etc/netbox/config/
+RUN SECRET_KEY="dummyKeyWithMinimumLength-------------------------" \
+    /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input

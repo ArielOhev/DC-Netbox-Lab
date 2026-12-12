@@ -1,0 +1,4 @@
+# Plugins added to the NetBox image. Installed into the base image by
+# docker/Dockerfile-Plugins (see docker/netbox.sh build).
+netbox-topology-views==5.0.3
+netboxlabs-diode-netbox-plugin==1.19.2

@@ -1,8 +1,19 @@
 # DC-Netbox-Lab overrides for the official netbox-docker project.
 # docker/netbox.sh copies this file into docker/netbox-docker/ before every start,
 # where Docker Compose picks it up automatically. No secrets in this file.
+#
+# netbox and netbox-worker run OUR custom image (built by
+# `./docker/netbox.sh build`, see docker/Dockerfile-Plugins) instead of the
+# plain upstream image, because it has our plugins (Topology View, Diode)
+# installed. pull_policy: never stops Compose from trying to pull it from a
+# registry - it only exists locally, built on this machine.
 services:
   netbox:
+    image: dc-netbox-lab/netbox:plugins
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile-Plugins
     ports:
       - "8000:8080"   # NetBox UI and API: http://192.168.1.80:8000
     restart: unless-stopped
@@ -11,6 +22,8 @@ services:
       # upstream 90s on a small VM. Failures during this window are ignored.
       start_period: 600s
   netbox-worker:
+    image: dc-netbox-lab/netbox:plugins
+    pull_policy: never
     restart: unless-stopped
   postgres:
     restart: unless-stopped

@@ -3,6 +3,7 @@
 #
 # Usage (from the repo root):
 #   ./docker/netbox.sh install     # first time: download netbox-docker and create random passwords
+#   ./docker/netbox.sh build       # build our NetBox image with its plugins (Topology View, Diode)
 #   ./docker/netbox.sh up          # start NetBox and wait until it is healthy
 #   ./docker/netbox.sh superuser   # create the NetBox admin user (asks for name/password)
 #   ./docker/netbox.sh status      # show the containers
@@ -76,8 +77,26 @@ install() {
   echo ">> Done. Next: ./docker/netbox.sh up"
 }
 
+sync_plugin_files() {
+  # Copies our plugin build inputs into netbox-docker, overwriting its
+  # placeholder configuration/plugins.py with ours.
+  cp "${SCRIPT_DIR}/Dockerfile-Plugins" "${NBD_DIR}/Dockerfile-Plugins"
+  cp "${SCRIPT_DIR}/plugin-requirements.txt" "${NBD_DIR}/plugin-requirements.txt"
+  cp "${SCRIPT_DIR}/configuration/plugins.py" "${NBD_DIR}/configuration/plugins.py"
+}
+
+build() {
+  need_install
+  sync_plugin_files
+  cp "${SCRIPT_DIR}/docker-compose.override.yml" "${NBD_DIR}/docker-compose.override.yml"
+  echo ">> Building the NetBox image with our plugins (Topology View, Diode) - takes a few minutes"
+  compose build --no-cache netbox
+  echo ">> Done. Next: ./docker/netbox.sh up"
+}
+
 up() {
   need_install
+  sync_plugin_files
   cp "${SCRIPT_DIR}/docker-compose.override.yml" "${NBD_DIR}/docker-compose.override.yml"
   echo ">> Pulling images (first time takes a few minutes)"
   compose pull --quiet
@@ -143,6 +162,7 @@ restore() {
 
 case "${1:-}" in
   install)   install ;;
+  build)     build ;;
   up)        up ;;
   down)      need_install; compose down ;;
   status)    need_install; compose ps ;;
