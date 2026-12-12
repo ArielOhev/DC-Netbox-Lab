@@ -4,6 +4,8 @@
 > NetBox as the Source of Truth for a small data center (`DC1`), provisioned with **Python (`pynetbox`)** and **Ansible (`netbox.netbox`)**, with live network discovery by **NetAlertX** against devices running in **EVE-NG**.
 
 > 🚧 **Work in progress.** See the [roadmap](#roadmap) for what is built so far.
+>
+> 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IT Advisor mapping, IP plan, stages and gates).
 
 ---
 
@@ -27,6 +29,8 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 | Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U) |
 | Network | Core pair `DC1-CORE-01` / `DC1-CORE-02`, split across the two PODs. Each ToR has 2 uplinks, one to each Core. No spine layer. |
 | Power | Two fully separate sides, A and B: **UPS → Busway → Power Panel → Power Feed → Rack PDU** |
+
+Full naming conventions and the IT Advisor mapping are in [docs/design.md](docs/design.md).
 
 The location hierarchy mirrors **Schneider Electric EcoStruxure IT Advisor** (Location → Floor → Room → Row → Rack → Equipment), so the model is familiar to anyone coming from an ITA environment.
 
@@ -103,6 +107,7 @@ DC-Netbox-Lab/
 ├── inventory/         # Ansible nb_inventory configuration
 ├── discovery/         # NetAlertX vs. NetBox diff and onboarding template generator
 ├── docs/
+│   ├── design.md      # DC1 design reference
 │   └── images/        # Screenshots and diagrams
 ├── .env.example       # Environment variable template (no real secrets)
 ├── requirements.txt   # Python dependencies
@@ -114,7 +119,7 @@ DC-Netbox-Lab/
 
 ## Roadmap
 
-Each stage is closed only after its check passes on the lab server.
+Each stage is closed only after its gate check passes on the lab server. Full gate checklists are in [docs/design.md](docs/design.md#7-stages-and-gates).
 
 - [ ] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
 - [ ] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
