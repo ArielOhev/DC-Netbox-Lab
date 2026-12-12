@@ -1,0 +1,19 @@
+# Stage 3: TIA-942 cabling-area tags for the 16 Stage 2 racks.
+# Read by scripts/assign_tia942_tags.py. Tags only - no new Locations.
+#
+# Ariel's split (2026-12-12): MDA is the 2 racks the cross-connect lives in;
+# HDA is the 4 racks that happen to use the shallower AR3150 rack type
+# (same 4 racks as rack_types.yml's overrides); EDA is everyone else.
+tags:
+  mda:
+    name: MDA
+    description: TIA-942 Main Distribution Area
+    racks: [A01, B01]
+  hda:
+    name: HDA
+    description: TIA-942 Horizontal Distribution Area
+    racks: [A04, A08, B04, B08]
+  eda:
+    name: EDA
+    description: TIA-942 Equipment Distribution Area
+    racks: [A02, A03, A05, A06, A07, B02, B03, B05, B06, B07]
