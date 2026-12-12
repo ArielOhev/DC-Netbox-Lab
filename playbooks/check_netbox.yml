@@ -1,0 +1,29 @@
+---
+# Stage 1 smoke test for Ansible: reach the NetBox API with the token from .env
+# Usage (from the repo root, venv active):
+#   ansible-playbook playbooks/check_netbox.yml
+- name: Check that Ansible can reach the NetBox API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    env_file: "{{ playbook_dir }}/../.env"
+    netbox_url: "{{ lookup('ansible.builtin.ini', 'NETBOX_URL', file=env_file, type='properties') }}"
+    # NetBox's "Copy" button copies "Bearer nbt_...": accept the token with or without it
+    netbox_token: "{{ lookup('ansible.builtin.ini', 'NETBOX_TOKEN', file=env_file, type='properties') | regex_replace('^Bearer\\s+', '') }}"
+
+  tasks:
+    - name: Get NetBox status with the API token
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/status/"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: false
+        return_content: true
+      register: nb_status
+
+    - name: Show NetBox version
+      ansible.builtin.debug:
+        msg: "Ansible reached NetBox {{ nb_status.json['netbox-version'] }} at {{ netbox_url }}"

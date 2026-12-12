@@ -27,7 +27,6 @@ reports/
 # Docker local data
 docker/netbox-docker/
 docker/volumes/
-docker/docker-compose.override.yml
 
 # IDE / OS
 .vscode/
