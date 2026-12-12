@@ -163,8 +163,8 @@ Diode's Network Discovery backend scans a configured range for live hosts with n
 | Home router | Physical | – | Gateway | `192.168.1.1` |
 | `dc-lab-srv` | Ubuntu Server 26.04 LTS | Docker host | Bridged LAN | `192.168.1.80` |
 | EVE-NG | VM | 8 vCPU, 16 GB | Bridged VMnet0, `pnet0` = Cloud0 | `192.168.1.81` |
-| `DC1-CORE-01` / `02` | Cisco IOSvL2 in EVE-NG | ~1 GB each | Vlan197 → Cloud0 | `.91` / `.92` |
-| `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
+| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A01-CORE` | Cisco IOSvL2 in EVE-NG | ~1 GB each | Vlan197 → Cloud0 | `.91` / `.92` |
+| `POD1-ROW-A-A01-TOR` / `POD1-ROW-A-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 | ~1 GB | Vlan197 | `.99` |
 
 Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched. `Switch_Test` is intentionally **not** in NetBox: it is the undocumented device that Diode must find.

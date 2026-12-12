@@ -24,11 +24,11 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 
 | Item | Design |
 | :--- | :--- |
-| Hierarchy | Region `Israel` → Site `DC1` → `BLD-A` → `FL-01` → `Server-Room-01` / `Electrical-Room-01` → `POD-1`, `POD-2` → rows `POD-n-ROW-A/B` |
-| Racks | 2 PODs × 4 racks = 8 racks, named `DC1-P<pod>-<row><nn>` (e.g. `DC1-P1-A01`) |
-| Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U) |
-| Network | Core pair `DC1-CORE-01` / `DC1-CORE-02`, split across the two PODs. Each ToR has 2 uplinks, one to each Core. No spine layer. |
-| Power | Two fully separate sides, A and B: **UPS → Busway → Power Panel → Power Feed → Rack PDU** |
+| Hierarchy | Region `Israel` → Site `Tel Aviv` → Location `DC01` → `Server-Room-01` → `POD-1`, `POD-2` → rows `POD<n>-ROW-A/B` (no separate electrical room, no building/floor layer) |
+| Racks | 2 PODs × 2 rows × 2 racks = 8 racks, named `POD<pod>-ROW-<row>-<nn>` (e.g. `POD1-ROW-A-A01`) |
+| Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U, rear, vertical — A right side, B left side) |
+| Network | Core pair, one in the first rack of each POD (`<rack>-CORE`). Each ToR has 2 uplinks, one to each Core. No spine layer. |
+| Power | Two fully separate sides, A and B, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU** |
 
 Full naming conventions and the IT Advisor mapping are in [docs/design.md](docs/design.md).
 
@@ -36,11 +36,11 @@ The location hierarchy mirrors **Schneider Electric EcoStruxure IT Advisor** (Lo
 
 ### Power chain
 
-NetBox models the Power Panel as the top of the power tree, so the upstream gear is modeled explicitly:
+NetBox models the Power Panel as the top of the power tree, so the upstream gear is modeled explicitly, matching how a real track busway (e.g. Starline) feeds racks through tap-off boxes:
 
-- **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables.
-- **Busway → Power Panel** is recorded in a custom field `fed_from` on the Power Panel, since NetBox has no cable above a panel.
-- Each rack gets **Feed A (primary)** and **Feed B (redundant)**: 230V, single-phase, 16A, 80% max utilization.
+- **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables. Both live in the server room — there is no separate electrical room in this lab.
+- **Busway → tap-off Panel** is recorded in a custom field `fed_from` on the Power Panel, since NetBox has no cable above a panel. Each rack has its own tap-off Panel per side (not one shared panel per POD), each with exactly one Power Feed.
+- Each rack gets **Feed A (primary)** and **Feed B (redundant)**: 400V, 3-phase, 32A, 80% max utilization.
 
 ---
 
@@ -55,8 +55,8 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 |  +------------------------------+    +--------------------------------+  |
 |  | EVE-NG  192.168.1.81         |    | dc-lab-srv  192.168.1.80       |  |
 |  |                              |    | Ubuntu Server 26.04 LTS        |  |
-|  |  DC1-CORE-01/02  .91 / .92   |    |                                |  |
-|  |  DC1-P1-A01/A02-TOR .93/.94  |    |  Docker:                       |  |
+|  |  Core pair       .91 / .92   |    |                                |  |
+|  |  POD1 ToR pair   .93 / .94   |    |  Docker:                       |  |
 |  |  Switch_Test     .99         |    |   - NetBox (netbox-docker)     |  |
 |  |  (Vlan197 -> Cloud0/pnet0)   |    |   - NetBox Diode (discovery)   |  |
 |  +--------------+---------------+    |  Python (pynetbox) + Ansible   |  |
@@ -72,8 +72,8 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 | Home router | Physical | `192.168.1.1` (gateway) |
 | `dc-lab-srv` | Ubuntu Server 26.04 LTS VM, Docker | `192.168.1.80` |
 | EVE-NG | VM | `192.168.1.81` |
-| `DC1-CORE-01` / `DC1-CORE-02` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
-| `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
+| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A01-CORE` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
+| `POD1-ROW-A-A01-TOR` / `POD1-ROW-A-A02-TOR` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.99` (intentionally **not** in NetBox, the discovery target) |
 
 Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched.
@@ -100,7 +100,7 @@ Both read the same files in `data/` and the same token from `.env`.
 
 ```text
 DC-Netbox-Lab/
-├── docker/            # netbox.sh + compose override for netbox-docker (pinned), Diode/Topology View build later
+├── docker/            # netbox.sh + compose override for netbox-docker (pinned); Dockerfile-Plugins builds in Diode + Topology View
 ├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
 ├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
 ├── playbooks/         # Ansible playbooks: IPAM, onboarding, audit reports
@@ -122,7 +122,7 @@ DC-Netbox-Lab/
 Each stage is closed only after its gate check passes on the lab server. Full gate checklists are in [docs/design.md](docs/design.md#7-stages-and-gates).
 
 - [x] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
-- [ ] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
+- [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
 - [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 8 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 8 rack elevations populated.
 - [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
@@ -153,13 +153,14 @@ NetBox runs from the official [netbox-docker](https://github.com/netbox-communit
 
 ```bash
 ./docker/netbox.sh install     # download netbox-docker and generate random passwords/keys
-./docker/netbox.sh up          # pull images, start, wait until healthy
+./docker/netbox.sh build       # build our NetBox image with its plugins (Topology View, Diode)
+./docker/netbox.sh up          # pull/start, wait until healthy
 ./docker/netbox.sh superuser   # create the admin user
 ```
 
-`install` replaces every default password and key in netbox-docker's `env/*.env` files with random values, because the upstream defaults are public.
+`install` replaces every default password and key in netbox-docker's `env/*.env` files with random values, because the upstream defaults are public. `build` installs our plugins into a custom image (see [`docker/Dockerfile-Plugins`](docker/Dockerfile-Plugins)) because a plugin has to be baked into the image before NetBox starts — it can't be added to the plain upstream image at runtime.
 
-Other commands: `./docker/netbox.sh status | logs | down`.
+Other commands: `./docker/netbox.sh status | logs | down | backup | restore <file>`.
 
 ### 2. Create an API token (v2)
 
