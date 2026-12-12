@@ -1,0 +1,7 @@
+# Python dependencies for DC-Netbox-Lab
+# Install: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+pynetbox>=7.5.0
+python-dotenv>=1.0.1
+requests>=2.31.0
+PyYAML>=6.0.1
+ansible-core>=2.17

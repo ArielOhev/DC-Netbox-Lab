@@ -1,3 +1,159 @@
 # DC-Netbox-Lab
 
-Automated DCIM lab: NetBox as Source of Truth, provisioned with Python (pynetbox) and Ansible, with NetAlertX discovery.
+> **Automated Data Center Infrastructure Management (DCIM) lab**
+> NetBox as the Source of Truth for a small data center (`DC1`), provisioned with **Python (`pynetbox`)** and **Ansible (`netbox.netbox`)**, with live network discovery by **NetAlertX** against devices running in **EVE-NG**.
+
+> 🚧 **Work in progress.** See the [roadmap](#roadmap) for what is built so far.
+
+---
+
+## Why this lab
+
+In real data centers, inventory drifts: devices get racked, cabled and powered on, but the DCIM system is never updated. This lab shows an end-to-end workflow that keeps NetBox accurate:
+
+1. **NetBox as the single Source of Truth.** One data center, `DC1`, modeled the way a DC engineer sees it: building, floor, server room and electrical room, 2 PODs with 4 racks each, rack elevations, full A/B power chain, uplink cabling and management IPAM.
+2. **Idempotent bulk provisioning with Python.** `pynetbox` scripts load the whole of `DC1` from YAML files. A second run reports `0 created, 0 updated`.
+3. **Day-2 operations with Ansible.** The `netbox.netbox` collection handles VLANs, prefixes, management IPs and single-device onboarding, and `nb_inventory` builds a dynamic inventory for audit reports.
+4. **Discovery of undocumented devices.** NetAlertX scans the lab network, a Python diff compares it to NetBox, and any live device that is missing (like `Switch_Test`) gets an onboarding template.
+
+---
+
+## DC1 at a glance
+
+| Item | Design |
+| :--- | :--- |
+| Hierarchy | Region `Israel` → Site `DC1` → `BLD-A` → `FL-01` → `Server-Room-01` / `Electrical-Room-01` → `POD-1`, `POD-2` → rows `POD-n-ROW-A/B` |
+| Racks | 2 PODs × 4 racks = 8 racks, named `DC1-P<pod>-<row><nn>` (e.g. `DC1-P1-A01`) |
+| Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U) |
+| Network | Core pair `DC1-CORE-01` / `DC1-CORE-02`, split across the two PODs. Each ToR has 2 uplinks, one to each Core. No spine layer. |
+| Power | Two fully separate sides, A and B: **UPS → Busway → Power Panel → Power Feed → Rack PDU** |
+
+The location hierarchy mirrors **Schneider Electric EcoStruxure IT Advisor** (Location → Floor → Room → Row → Rack → Equipment), so the model is familiar to anyone coming from an ITA environment.
+
+### Power chain
+
+NetBox models the Power Panel as the top of the power tree, so the upstream gear is modeled explicitly:
+
+- **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables.
+- **Busway → Power Panel** is recorded in a custom field `fed_from` on the Power Panel, since NetBox has no cable above a panel.
+- Each rack gets **Feed A (primary)** and **Feed B (redundant)**: 230V, single-phase, 16A, 80% max utilization.
+
+---
+
+## Lab environment
+
+Everything runs on one desktop in VMware Workstation, bridged onto the home LAN `192.168.1.0/24`. Lab devices use fixed addresses in a reserved range, **`192.168.1.80`–`192.168.1.99`**, so home devices are never part of the lab data.
+
+```text
++--------------------------------------------------------------------------+
+|                 Desktop host - VMware Workstation (VMnet0 bridged)       |
+|                                                                          |
+|  +------------------------------+    +--------------------------------+  |
+|  | EVE-NG  192.168.1.81         |    | dc-lab-srv  192.168.1.80       |  |
+|  |                              |    | Ubuntu Server 26.04 LTS        |  |
+|  |  DC1-CORE-01/02  .91 / .92   |    |                                |  |
+|  |  DC1-P1-A01/A02-TOR .93/.94  |    |  Docker:                       |  |
+|  |  Switch_Test     .99         |    |   - NetBox (netbox-docker)     |  |
+|  |  (Vlan197 -> Cloud0/pnet0)   |    |   - NetAlertX (host network)   |  |
+|  +--------------+---------------+    |  Python (pynetbox) + Ansible   |  |
+|                 |                    +---------------+----------------+  |
+|                 +----------- Bridged LAN ------------+                   |
++--------------------------------------|-----------------------------------+
+                                       |
+                          Home router / gateway 192.168.1.1
+```
+
+| Component | Platform | IP |
+| :--- | :--- | :--- |
+| Home router | Physical | `192.168.1.1` (gateway) |
+| `dc-lab-srv` | Ubuntu Server 26.04 LTS VM, Docker | `192.168.1.80` |
+| EVE-NG | VM | `192.168.1.81` |
+| `DC1-CORE-01` / `DC1-CORE-02` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
+| `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
+| `Switch_Test` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.99` (intentionally **not** in NetBox, the discovery target) |
+
+Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched.
+
+NetAlertX scans the full `/24` (ARP needs it), but the diff script only reports addresses in `192.168.1.80`–`.99`.
+
+---
+
+## Python vs. Ansible
+
+| Task | Tool |
+| :--- | :--- |
+| Build all of `DC1` from YAML (sites, racks, devices, power, cables) | Python (`pynetbox`) |
+| Diff NetAlertX against NetBox and generate onboarding templates | Python |
+| VLANs, prefixes, management IPs | Ansible (`netbox.netbox`) |
+| Onboard a single device from a template | Ansible |
+| Dynamic inventory and audit reports | Ansible (`nb_inventory`) |
+
+Both read the same files in `data/` and the same token from `.env`.
+
+---
+
+## Repository structure
+
+```text
+DC-Netbox-Lab/
+├── docker/            # NetBox (official netbox-docker, pinned version) and NetAlertX setup
+├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
+├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
+├── playbooks/         # Ansible playbooks: IPAM, onboarding, audit reports
+├── inventory/         # Ansible nb_inventory configuration
+├── discovery/         # NetAlertX vs. NetBox diff and onboarding template generator
+├── docs/
+│   └── images/        # Screenshots and diagrams
+├── .env.example       # Environment variable template (no real secrets)
+├── requirements.txt   # Python dependencies
+├── requirements.yml   # Ansible collections (netbox.netbox)
+└── README.md
+```
+
+---
+
+## Roadmap
+
+Each stage is closed only after its check passes on the lab server.
+
+- [ ] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
+- [ ] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
+- [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 8 racks from YAML via Python. *Check:* second run reports 0 changes.
+- [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 8 rack elevations populated.
+- [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
+- [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.
+- [ ] **Stage 6 — Discovery with NetAlertX:** detect `Switch_Test`, generate a template, onboard it with Ansible. *Check:* re-scan shows 0 gaps.
+- [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Ubuntu Server 26.04 LTS on the bridged lab network
+- Docker Engine with Docker Compose v2
+- Python 3.10+ and git
+
+### Setup
+
+```bash
+git clone https://github.com/ArielOhev/DC-Netbox-Lab.git
+cd DC-Netbox-Lab
+
+cp .env.example .env        # then edit .env with your NetBox URL and token
+
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+ansible-galaxy collection install -r requirements.yml
+```
+
+---
+
+## Security
+
+This repository is public:
+
+- Tokens and passwords live only in `.env`, which is git-ignored. Only `.env.example` with placeholders is committed.
+- Discovery output (`discovery/output/`) is git-ignored, and the diff is filtered to the lab range so no home-network devices are published.
