@@ -26,10 +26,10 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 | Item | Design |
 | :--- | :--- |
 | Hierarchy | Region `Israel` → Site `Tel Aviv` → Location `DC01` → `Server-Room-01` → `POD-1`, `POD-2` → rows `POD<n>-ROW-A/B` (no separate electrical room, no building/floor layer) |
-| Racks | 2 PODs × 2 rows × 2 racks = 8 racks, named `POD<pod>-ROW-<row>-<nn>` (e.g. `POD1-ROW-A-A01`) |
-| Per rack | 1 ToR switch (`<rack>-TOR`), 2–3 placeholder servers, 2 rack PDUs (A and B, 0U, rear, vertical — A right side, B left side) |
-| Network | Core pair, one in the first rack of each POD (`<rack>-CORE`). Each ToR has 2 uplinks, one to each Core. |
-| Power | Two fully separate sides, A and B, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU** |
+| Racks | 2 PODs × 2 rows × 4 racks = 16 racks. A rack is just named by its own number (`A01`–`A08`, `B01`–`B08`, sequential site-wide) — the Row/POD it's in is tracked by NetBox's own Location field, not baked into the name |
+| Per rack | 1 ToR switch, 2–3 placeholder servers (independent hostnames, assigned to the rack), 2 rack PDUs (`<rack>-left-PDU` / `<rack>-right-PDU`, 0U, rear, vertical) |
+| Network | Core pair, one in the first rack of each POD. Each ToR has 2 uplinks, one to each Core — 32 uplink cables in total. |
+| Power | Two fully separate sides, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU**. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
 
 Full naming conventions and the IT Advisor mapping are in [docs/design.md](docs/design.md).
 
@@ -73,8 +73,8 @@ Everything runs on one desktop in VMware Workstation, bridged onto the home LAN 
 | Home router | Physical | `192.168.1.1` (gateway) |
 | `dc-lab-srv` | Ubuntu Server 26.04 LTS VM, Docker | `192.168.1.80` |
 | EVE-NG | VM | `192.168.1.81` |
-| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A05-CORE` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
-| `POD1-ROW-A-A01-TOR` / `POD1-ROW-A-A02-TOR` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
+| `CORE-01` (rack `A01`) / `CORE-02` (rack `A05`) | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.91` / `.92` |
+| `TOR-01` (rack `A01`) / `TOR-02` (rack `A02`) | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 in EVE-NG, VLAN 197 | `192.168.1.99` (intentionally **not** in NetBox, the discovery target) |
 
 Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched.
@@ -124,8 +124,8 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 
 - [x] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
 - [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
-- [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 8 racks from YAML via Python. *Check:* second run reports 0 changes.
-- [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 8 rack elevations populated.
+- [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
+- [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
 - [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
 - [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.
 - [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
