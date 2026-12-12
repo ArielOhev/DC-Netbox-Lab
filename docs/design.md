@@ -72,7 +72,7 @@ There is no separate electrical/gray-space room and no building/floor layer in t
 | :--- | :--- | :--- | :--- |
 | ToR switch | 1 | U42, front | Two uplinks, one to each Core |
 | Servers (placeholder) | 2–3 | U10–U20 | Give the rack elevation a realistic look |
-| Rack PDU | 2 (A and B), 32A 3-phase | 0U, rear | One per power side |
+| Rack PDU | 2 (A and B), 32A 3-phase | 0U, side-mounted (vertical, e.g. APC-style) | One per power side |
 | Core switch | 1 | U40, front | Only in `POD1-ROW-A-A01` and `POD2-ROW-A-A01` |
 
 The Core pair is split across the two PODs, so losing one POD does not take down both Cores. There is no spine layer: each ToR has two cables, one to each Core. This shows network redundancy without building a full fabric. (TIA-942 cabling areas — MDA for the Core racks, EDA for the rest — are added in Stage 4, as tags, not as new Locations.)
