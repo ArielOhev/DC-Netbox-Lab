@@ -5,7 +5,7 @@
 
 > 🚧 **Work in progress.** See the [roadmap](#roadmap) for what is built so far.
 >
-> 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IT Advisor mapping, IP plan, stages and gates).
+> 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IP plan, stages and gates).
 
 ---
 
@@ -13,7 +13,7 @@
 
 In real data centers, inventory drifts: devices get racked, cabled and powered on, but the DCIM system is never updated. This lab shows an end-to-end workflow that keeps NetBox accurate:
 
-1. **NetBox as the single Source of Truth.** One data center, `DC1`, modeled the way a DC engineer sees it: building, floor, server room and electrical room, 2 PODs with 4 racks each, rack elevations, full A/B power chain, uplink cabling and management IPAM.
+1. **NetBox as the single Source of Truth.** One data center, `DC01`, modeled the way a DC engineer sees it: one server room, 2 PODs with 8 racks each, rack elevations, full A/B power chain, uplink cabling and management IPAM.
 2. **Idempotent bulk provisioning with Python.** `pynetbox` scripts load the whole of `DC1` from YAML files. A second run reports `0 created, 0 updated`.
 3. **Day-2 operations with Ansible.** The `netbox.netbox` collection handles VLANs, prefixes, management IPs and single-device onboarding, and `nb_inventory` builds a dynamic inventory for audit reports.
 4. **Discovery of undocumented devices.** NetBox's own Diode service (server + Orb agent) scans the lab range and finds any live device that is missing (like `Switch_Test`), then pulls its real facts straight into NetBox over SSH — no third-party scanner.
@@ -25,15 +25,13 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 
 | Item | Design |
 | :--- | :--- |
-| Hierarchy | Region `Israel` → Site `Tel Aviv` → Location `DC01` → `Server-Room-01` → `POD-1`, `POD-2` → rows `POD<n>-ROW-A/B` (no separate electrical room, no building/floor layer) |
+| Hierarchy | Region `Israel` → Site `Tel Aviv` → Location `DC01` → `Server-Room-01` → `POD-1`, `POD-2` → rows `ROW-A`/`ROW-B` (no separate electrical room, no building/floor layer) |
 | Racks | 2 PODs × 2 rows × 4 racks = 16 racks. A rack is just named by its own number (`A01`–`A08`, `B01`–`B08`, sequential site-wide) — the Row/POD it's in is tracked by NetBox's own Location field, not baked into the name |
-| Per rack | 1 ToR switch, 2–3 placeholder servers (independent hostnames, assigned to the rack), 2 rack PDUs (`<rack>-left-PDU` / `<rack>-right-PDU`, 0U, rear, vertical) |
+| Per rack | 1 ToR switch, 2–3 placeholder servers, 2 rack PDUs (`<rack>-left-PDU` / `<rack>-right-PDU`, 0U, rear, vertical) |
 | Network | Core pair, one in the first rack of each POD. Each ToR has 2 uplinks, one to each Core — 32 uplink cables in total. |
 | Power | Two fully separate sides, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU**. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
 
-Full naming conventions and the IT Advisor mapping are in [docs/design.md](docs/design.md).
-
-The location hierarchy mirrors **Schneider Electric EcoStruxure IT Advisor** (Location → Floor → Room → Row → Rack → Equipment), so the model is familiar to anyone coming from an ITA environment.
+Full naming conventions are in [docs/design.md](docs/design.md).
 
 ### Power chain
 

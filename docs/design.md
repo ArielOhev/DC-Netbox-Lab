@@ -20,7 +20,7 @@ NetBox is the Source of Truth. Python and Ansible write to it, and NetBox's own 
 
 ## 2. Location hierarchy
 
-The hierarchy follows the Schneider Electric EcoStruxure IT Advisor model (Location → Room → Row → Rack → Equipment), built in NetBox from a Region, a Site and nested Locations. The Site is the city (`Tel Aviv`); the specific facility is a Location (`DC01`) underneath it, so a second data center in the same city would be a sibling Location, not a new Site.
+The hierarchy is built in NetBox from a Region, a Site and nested Locations. The Site is the city (`Tel Aviv`); the specific facility is a Location (`DC01`) underneath it, so a second data center in the same city would be a sibling Location, not a new Site.
 
 A Rack's name is just its own number (`A01`, `B05`, …) — it does not repeat the Row or POD name, because NetBox already records that through the Rack's own Location field. The same applies one level up: a Row is named just `ROW-A` / `ROW-B`, and which POD it belongs to is its parent Location, not part of its name.
 
@@ -53,23 +53,6 @@ graph TD
     P2B --> R16[Rack: B08]
 ```
 
-### IT Advisor to NetBox mapping
-
-| IT Advisor | NetBox | In DC01 |
-| :--- | :--- | :--- |
-| Location (geographic hierarchy) | Region → Site | `Israel` → `Tel Aviv` |
-| Location (specific facility) | Location | `DC01` |
-| Server Room (white space) | Location (child of `DC01`) | `Server-Room-01` |
-| Row in the floor layout | Location (POD, then Row) | `POD-1` → `ROW-A` |
-| Rack, front and rear layout | Rack + Rack Elevation (front/rear) | `A01` … `B08` (16 racks) |
-| Equipment | Device, assigned to its Rack | ToR/Core/server in rack `A01`, named independently (see [Naming](#naming)) |
-| Power path (UPS → busway → tap-off panel → rack PDU) | Device → Power Panel → Power Feed → Device | See [Power](#4-power-chain) |
-
-Two things do not map one-to-one:
-
-1. In IT Advisor a Row is part of the floor layout. In NetBox it is a Location.
-2. NetBox has no power connection above a Power Panel, so a custom field `fed_from` links each panel to its busway (see below).
-
 There is no separate electrical/gray-space room and no building/floor layer in this lab: `DC01` is small enough that the Location directly under the Site holds everything (one server room, which holds the power gear too). A larger multi-building site would add `BLD-A` → `FL-01` locations between the Site and the rooms.
 
 ---
@@ -91,13 +74,12 @@ Two cabling-area Tags (TIA-942 terminology) are added in Stage 4: `MDA` on the t
 
 ### Naming
 
-A Rack's number is sequential across the whole site, not reset per POD: row A gets `A01`–`A08` (POD1: `A01`–`A04`, POD2: `A05`–`A08`), row B gets `B01`–`B08` the same way. ToR, Core and server devices get their own independent hostname (not built from the rack name) and are simply assigned to their Rack in NetBox, the same way a real inventory works.
+A Rack's number is sequential across the whole site, not reset per POD: row A gets `A01`–`A08` (POD1: `A01`–`A04`, POD2: `A05`–`A08`), row B gets `B01`–`B08` the same way. ToR, Core and server naming isn't decided yet — that's a Stage 3 question.
 
 | Object | Pattern | Example |
 | :--- | :--- | :--- |
 | Row (Location) | `ROW-<A/B>`, a child Location of its POD | `ROW-A` |
 | Rack | `A0<n>` / `B0<n>`, sequential site-wide | `A01`, `A05` |
-| ToR / Core / server | Independent hostname, assigned to its Rack | `TOR-07`, `CORE-02` |
 | Rack PDU | `<rack>-<left/right>-PDU` | `A01-left-PDU` |
 | UPS | `UPS-<A/B>` | `UPS-A` |
 | Busway | `BUSWAY-<A/B>` | `BUSWAY-A` |
@@ -220,7 +202,7 @@ NetBox in Docker, API token v2, Python environment and the Ansible collection.
 
 ### Stage 2 — Hierarchy & racks
 Region, Site (`Tel Aviv`), Location (`DC01`, `Server-Room-01`, PODs, rows) and 16 racks, from YAML via Python.
-- [ ] The NetBox tree matches the IT Advisor mapping table
+- [ ] The NetBox tree matches the hierarchy diagram in [section 2](#2-location-hierarchy)
 - [ ] A second run reports `0 created, 0 updated`
 
 ### Stage 3 — Devices
