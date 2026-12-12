@@ -17,6 +17,7 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 2. **Idempotent bulk provisioning with Python.** `pynetbox` scripts load the whole of `DC1` from YAML files. A second run reports `0 created, 0 updated`.
 3. **Day-2 operations with Ansible.** The `netbox.netbox` collection handles VLANs, prefixes, management IPs and single-device onboarding, and `nb_inventory` builds a dynamic inventory for audit reports.
 4. **Discovery of undocumented devices.** NetBox's own Diode service (server + Orb agent) scans the lab range and finds any live device that is missing (like `Switch_Test`), then pulls its real facts straight into NetBox over SSH — no third-party scanner.
+5. **A custom NetBox image.** Diode and Topology View are plugins, so this lab builds its own NetBox image (`docker/Dockerfile-Plugins`) on top of the pinned upstream one, instead of just pulling it as-is.
 
 ---
 
