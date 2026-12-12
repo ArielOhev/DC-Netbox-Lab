@@ -35,12 +35,12 @@ graph TD
     P2 --> P2B[Location: POD2-ROW-B]
     P1A --> R1[Rack: POD1-ROW-A-A01]
     P1A --> R2[Rack: POD1-ROW-A-A02]
-    P1B --> R3[Rack: POD1-ROW-B-A01]
-    P1B --> R4[Rack: POD1-ROW-B-A02]
-    P2A --> R5[Rack: POD2-ROW-A-A01]
-    P2A --> R6[Rack: POD2-ROW-A-A02]
-    P2B --> R7[Rack: POD2-ROW-B-A01]
-    P2B --> R8[Rack: POD2-ROW-B-A02]
+    P1B --> R3[Rack: POD1-ROW-B-A03]
+    P1B --> R4[Rack: POD1-ROW-B-A04]
+    P2A --> R5[Rack: POD2-ROW-A-A05]
+    P2A --> R6[Rack: POD2-ROW-A-A06]
+    P2B --> R7[Rack: POD2-ROW-B-A07]
+    P2B --> R8[Rack: POD2-ROW-B-A08]
 ```
 
 ### IT Advisor to NetBox mapping
@@ -51,7 +51,7 @@ graph TD
 | Location (specific facility) | Location | `DC01` |
 | Server Room (white space) | Location (child of `DC01`) | `Server-Room-01` |
 | Row in the floor layout | Location (POD, then Row) | `POD-1` → `POD1-ROW-A` |
-| Rack, front and rear layout | Rack + Rack Elevation (front/rear) | `POD1-ROW-A-A01` |
+| Rack, front and rear layout | Rack + Rack Elevation (front/rear) | `POD1-ROW-A-A01` … `POD2-ROW-B-A08` |
 | Equipment | Device | `POD1-ROW-A-A01-TOR` |
 | Power path (UPS → busway → tap-off panel → rack PDU) | Device → Power Panel → Power Feed → Device | See [Power](#4-power-chain) |
 
@@ -73,14 +73,14 @@ There is no separate electrical/gray-space room and no building/floor layer in t
 | ToR switch | 1 | U42, front | Two uplinks, one to each Core |
 | Servers (placeholder) | 2–3 | U10–U20 | Give the rack elevation a realistic look |
 | Rack PDU | 2 (A and B), 32A 3-phase | 0U, rear, vertical — PDU-A right side, PDU-B left side (APC-style) | One per power side |
-| Core switch | 1 | U40, front | Only in `POD1-ROW-A-A01` and `POD2-ROW-A-A01` |
+| Core switch | 1 | U40, front | Only in `POD1-ROW-A-A01` and `POD2-ROW-A-A05` |
 
-The Core pair is split across the two PODs, so losing one POD does not take down both Cores. There is no spine layer: each ToR has two cables, one to each Core. This shows network redundancy without building a full fabric. (TIA-942 cabling areas — MDA for the Core racks, EDA for the rest — are added in Stage 4, as tags, not as new Locations.)
+The Core pair is split across the two PODs, so losing one POD does not take down both Cores. Each ToR has two uplink cables, one to each Core. (TIA-942 cabling areas — MDA for the Core racks, EDA for the rest — are added in Stage 4, as tags, not as new Locations.)
 
 ```mermaid
 graph TD
     C1[POD1-ROW-A-A01-CORE]
-    C2[POD2-ROW-A-A01-CORE]
+    C2[POD2-ROW-A-A05-CORE]
     T1[POD1-ROW-A-A01-TOR] --- C1
     T1 --- C2
     T2[POD1-ROW-A-A02-TOR] --- C1
@@ -91,9 +91,11 @@ graph TD
 
 ### Naming
 
+`<nn>` numbers racks sequentially across the whole site (`A01`–`A08`), not reset per POD or row: `POD1-ROW-A` gets `A01`–`A02`, `POD1-ROW-B` gets `A03`–`A04`, `POD2-ROW-A` gets `A05`–`A06`, `POD2-ROW-B` gets `A07`–`A08`.
+
 | Object | Pattern | Example |
 | :--- | :--- | :--- |
-| Rack | `POD<pod>-ROW-<row>-<nn>` | `POD1-ROW-A-A01` |
+| Rack | `POD<pod>-ROW-<row>-<nn>` | `POD1-ROW-A-A01`, `POD2-ROW-A-A05` |
 | Row (Location) | `POD<pod>-ROW-<row>` | `POD1-ROW-A` |
 | ToR | `<rack>-TOR` | `POD1-ROW-A-A01-TOR` |
 | Core | `<rack>-CORE` | `POD1-ROW-A-A01-CORE` |
@@ -163,8 +165,8 @@ Diode's Network Discovery backend scans a configured range for live hosts with n
 | Home router | Physical | – | Gateway | `192.168.1.1` |
 | `dc-lab-srv` | Ubuntu Server 26.04 LTS | Docker host | Bridged LAN | `192.168.1.80` |
 | EVE-NG | VM | 8 vCPU, 16 GB | Bridged VMnet0, `pnet0` = Cloud0 | `192.168.1.81` |
-| `DC1-CORE-01` / `02` | Cisco IOSvL2 in EVE-NG | ~1 GB each | Vlan197 → Cloud0 | `.91` / `.92` |
-| `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
+| `POD1-ROW-A-A01-CORE` / `POD2-ROW-A-A05-CORE` | Cisco IOSvL2 in EVE-NG | ~1 GB each | Vlan197 → Cloud0 | `.91` / `.92` |
+| `POD1-ROW-A-A01-TOR` / `POD1-ROW-A-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
 | `Switch_Test` | Cisco IOSvL2 | ~1 GB | Vlan197 | `.99` |
 
 Only these 5 switches actually run in EVE-NG. The rest of `DC1` exists only in NetBox, as in a real data center where most documented gear is rarely touched. `Switch_Test` is intentionally **not** in NetBox: it is the undocumented device that Diode must find.
@@ -267,4 +269,4 @@ Two plugins from the course are added, both via the same custom `Dockerfile` bui
 | :--- | :--- | :--- |
 | **Topology View** | Yes, in Stage 4 | Visualizes exactly what we model: power panels, power feeds, PDUs, and ToR↔Core cabling. Needs the Stage 4 cabling/power data to show anything, so it's added once that data exists — useful for screenshots and the demo video from Stage 4 onward. |
 | **NetBox Diode** | Yes, in Stage 6 | Replaces NetAlertX for discovery (see [section 1](#1-scope) and Stage 6 above) — native to NetBox, no second scanning tool to run. |
-| **BGP Plugin** | No | `DC1`'s network is plain L2 (ToR dual-homed to both Cores, no routing protocol, no spine). The BGP plugin models ASNs and BGP sessions, which don't exist in this design — adding it would model nothing real. |
+| **BGP Plugin** | No | `DC1`'s network is plain L2 (ToR dual-homed to both Cores, no routing protocol). The BGP plugin models ASNs and BGP sessions, which don't exist in this design — adding it would model nothing real. |
