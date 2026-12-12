@@ -6,12 +6,12 @@ This document is the design reference for `DC-Netbox-Lab`: what `DC1` looks like
 
 ## 1. Scope
 
-One small but realistic data center, `DC1`:
+One small but realistic data center, `DC01`, in Tel Aviv:
 
-- 1 site, 1 building, 1 floor
-- 1 server room (white space) and 1 electrical room (gray space)
+- 1 site (the city), 1 Location (`DC01`) for the building/facility
+- 1 server room only — no separate electrical room. The UPS, busway and all power gear live in the server room, same as many small/edge data centers
 - 2 PODs, each with 2 rows (A and B) of 2 racks: **8 racks total**
-- A full **A/B power chain** from the UPS down to the rack PDU
+- A full **A/B power chain** from the UPS down to the rack PDU, modeled on how a real busway (e.g. Starline track busway) feeds racks through tap-off boxes
 - A **Core switch pair**, with every ToR dual-homed to both Cores
 
 NetBox is the Source of Truth. Python and Ansible write to it, and NetAlertX finds live devices that were never documented.
@@ -20,49 +20,47 @@ NetBox is the Source of Truth. Python and Ansible write to it, and NetAlertX fin
 
 ## 2. Location hierarchy
 
-The hierarchy follows the Schneider Electric EcoStruxure IT Advisor model (Location → Floor → Room → Row → Rack → Equipment), built in NetBox from a Region, a Site and nested Locations.
+The hierarchy follows the Schneider Electric EcoStruxure IT Advisor model (Location → Room → Row → Rack → Equipment), built in NetBox from a Region, a Site and nested Locations. The Site is the city (`Tel Aviv`); the specific facility is a Location (`DC01`) underneath it, so a second data center in the same city would be a sibling Location, not a new Site.
 
 ```mermaid
 graph TD
-    R[Region: Israel] --> S[Site: DC1]
-    S --> B[Location: BLD-A]
-    B --> F[Location: FL-01]
-    F --> SR[Location: Server-Room-01]
-    F --> ER[Location: Electrical-Room-01]
+    R[Region: Israel] --> S[Site: Tel Aviv]
+    S --> DC[Location: DC01]
+    DC --> SR[Location: Server-Room-01]
     SR --> P1[Location: POD-1]
     SR --> P2[Location: POD-2]
-    P1 --> P1A[POD-1-ROW-A]
-    P1 --> P1B[POD-1-ROW-B]
-    P2 --> P2A[POD-2-ROW-A]
-    P2 --> P2B[POD-2-ROW-B]
-    P1A --> R1[DC1-P1-A01]
-    P1A --> R2[DC1-P1-A02]
-    P1B --> R3[DC1-P1-B01]
-    P1B --> R4[DC1-P1-B02]
-    P2A --> R5[DC1-P2-A01]
-    P2A --> R6[DC1-P2-A02]
-    P2B --> R7[DC1-P2-B01]
-    P2B --> R8[DC1-P2-B02]
+    P1 --> P1A[Location: POD1-ROW-A]
+    P1 --> P1B[Location: POD1-ROW-B]
+    P2 --> P2A[Location: POD2-ROW-A]
+    P2 --> P2B[Location: POD2-ROW-B]
+    P1A --> R1[Rack: POD1-ROW-A-A01]
+    P1A --> R2[Rack: POD1-ROW-A-A02]
+    P1B --> R3[Rack: POD1-ROW-B-A01]
+    P1B --> R4[Rack: POD1-ROW-B-A02]
+    P2A --> R5[Rack: POD2-ROW-A-A01]
+    P2A --> R6[Rack: POD2-ROW-A-A02]
+    P2B --> R7[Rack: POD2-ROW-B-A01]
+    P2B --> R8[Rack: POD2-ROW-B-A02]
 ```
 
 ### IT Advisor to NetBox mapping
 
-| IT Advisor | NetBox | In DC1 |
+| IT Advisor | NetBox | In DC01 |
 | :--- | :--- | :--- |
-| Location (geographic hierarchy) | Region → Site | `Israel` → `DC1` |
-| Location (building) | Location | `BLD-A` |
-| Floor plan | Location (child of building) | `FL-01` |
-| Server Room (white space) | Location | `Server-Room-01` |
-| Electrical Room (gray space) | Location | `Electrical-Room-01` |
-| Row in the floor layout | Location (POD, then Row) | `POD-1` → `POD-1-ROW-A` |
-| Rack, front and rear layout | Rack + Rack Elevation (front/rear) | `DC1-P1-A01` |
-| Equipment | Device | `DC1-P1-A01-TOR` |
-| Power path (UPS → PDU → Rack PDU) | Device → Power Panel → Power Feed → Device | See [Power](#4-power-chain) |
+| Location (geographic hierarchy) | Region → Site | `Israel` → `Tel Aviv` |
+| Location (specific facility) | Location | `DC01` |
+| Server Room (white space) | Location (child of `DC01`) | `Server-Room-01` |
+| Row in the floor layout | Location (POD, then Row) | `POD-1` → `POD1-ROW-A` |
+| Rack, front and rear layout | Rack + Rack Elevation (front/rear) | `POD1-ROW-A-A01` |
+| Equipment | Device | `POD1-ROW-A-A01-TOR` |
+| Power path (UPS → busway → tap-off panel → rack PDU) | Device → Power Panel → Power Feed → Device | See [Power](#4-power-chain) |
 
 Two things do not map one-to-one:
 
 1. In IT Advisor a Row is part of the floor layout. In NetBox it is a Location.
 2. NetBox has no power connection above a Power Panel, so a custom field `fed_from` links each panel to its busway (see below).
+
+There is no separate electrical/gray-space room and no building/floor layer in this lab: `DC01` is small enough that the Location directly under the Site holds everything (one server room, which holds the power gear too). A larger multi-building site would add `BLD-A` → `FL-01` locations between the Site and the rooms.
 
 ---
 
@@ -74,18 +72,18 @@ Two things do not map one-to-one:
 | :--- | :--- | :--- | :--- |
 | ToR switch | 1 | U42, front | Two uplinks, one to each Core |
 | Servers (placeholder) | 2–3 | U10–U20 | Give the rack elevation a realistic look |
-| Rack PDU | 2 (A and B) | 0U, rear | One per power side |
-| Core switch | 1 | U40, front | Only in `DC1-P1-A01` and `DC1-P2-A01` |
+| Rack PDU | 2 (A and B), 32A 3-phase | 0U, rear, vertical — PDU-A right side, PDU-B left side (APC-style) | One per power side |
+| Core switch | 1 | U40, front | Only in `POD1-ROW-A-A01` and `POD2-ROW-A-A01` |
 
-The Core pair is split across the two PODs, so losing one POD does not take down both Cores. There is no spine layer: each ToR has two cables, one to each Core. This shows network redundancy without building a full fabric.
+The Core pair is split across the two PODs, so losing one POD does not take down both Cores. There is no spine layer: each ToR has two cables, one to each Core. This shows network redundancy without building a full fabric. (TIA-942 cabling areas — MDA for the Core racks, EDA for the rest — are added in Stage 4, as tags, not as new Locations.)
 
 ```mermaid
 graph TD
-    C1[DC1-CORE-01<br/>in DC1-P1-A01]
-    C2[DC1-CORE-02<br/>in DC1-P2-A01]
-    T1[DC1-P1-A01-TOR] --- C1
+    C1[POD1-ROW-A-A01-CORE]
+    C2[POD2-ROW-A-A01-CORE]
+    T1[POD1-ROW-A-A01-TOR] --- C1
     T1 --- C2
-    T2[DC1-P1-A02-TOR] --- C1
+    T2[POD1-ROW-A-A02-TOR] --- C1
     T2 --- C2
     TN[... all 8 ToRs] --- C1
     TN --- C2
@@ -95,53 +93,56 @@ graph TD
 
 | Object | Pattern | Example |
 | :--- | :--- | :--- |
-| Rack | `DC1-P<pod>-<row><nn>` | `DC1-P1-A01` |
-| Row (Location) | `POD-<pod>-ROW-<row>` | `POD-1-ROW-A` |
-| ToR | `<rack>-TOR` | `DC1-P1-A01-TOR` |
-| Core | `DC1-CORE-0<n>` | `DC1-CORE-01` |
-| Rack PDU | `<rack>-PDU-<A/B>` | `DC1-P1-A01-PDU-A` |
-| UPS | `DC1-UPS-<A/B>` | `DC1-UPS-A` |
-| Busway | `DC1-BW-P<pod>-<A/B>` | `DC1-BW-P1-A` |
-| Power Panel | `DC1-PP-P<pod>-<A/B>` | `DC1-PP-P1-A` |
-| Power Feed | `<rack>-FEED-<A/B>` | `DC1-P1-A01-FEED-A` |
+| Rack | `POD<pod>-ROW-<row>-<nn>` | `POD1-ROW-A-A01` |
+| Row (Location) | `POD<pod>-ROW-<row>` | `POD1-ROW-A` |
+| ToR | `<rack>-TOR` | `POD1-ROW-A-A01-TOR` |
+| Core | `<rack>-CORE` | `POD1-ROW-A-A01-CORE` |
+| Rack PDU | `<rack>-PDU-<A/B>` | `POD1-ROW-A-A01-PDU-A` |
+| UPS | `UPS-<A/B>` | `UPS-A` |
+| Busway | `BUSWAY-<A/B>` | `BUSWAY-A` |
+| Power Panel (tap-off box) | `<rack>-TAP-<A/B>` | `POD1-ROW-A-A01-TAP-A` |
+| Power Feed | `<rack>-FEED-<A/B>` | `POD1-ROW-A-A01-FEED-A` |
 
 ---
 
 ## 4. Power chain
 
-Two fully separate sides, A and B, from the UPS to the device power supply. Every step is an object in NetBox, so a device can be traced all the way up.
+Two fully separate sides, A and B, from the UPS to the device power supply, all inside `Server-Room-01` (there is no separate electrical room — the UPS and busway live in the server room, as in many small/edge facilities). Every step is an object in NetBox, so a device can be traced all the way up.
+
+This follows how a real track busway (e.g. Starline) distributes power: the busway itself is a continuous device, and each rack gets its own **tap-off box** clipped onto it — a small box with its own breaker, feeding exactly one rack PDU. There is no shared panel serving several PDUs; each tap-off is modeled as its own NetBox Power Panel with exactly one Power Feed.
 
 ```mermaid
 graph LR
-    UPSA[DC1-UPS-A] --> BWA[DC1-BW-P1-A]
-    BWA -. fed_from .-> PPA[DC1-PP-P1-A]
-    PPA --> FA[DC1-P1-A01-FEED-A<br/>primary]
-    FA --> PDUA[DC1-P1-A01-PDU-A]
-    PDUA --> PSU1[DC1-P1-A01-TOR PSU1]
+    UPSA[UPS-A] --> BWA[BUSWAY-A]
+    BWA -. fed_from .-> PPA[POD1-ROW-A-A01-TAP-A]
+    PPA --> FA[POD1-ROW-A-A01-FEED-A<br/>32A, 400V 3-phase]
+    FA --> PDUA[POD1-ROW-A-A01-PDU-A]
+    PDUA --> PSU1[POD1-ROW-A-A01-TOR PSU1]
 
-    UPSB[DC1-UPS-B] --> BWB[DC1-BW-P1-B]
-    BWB -. fed_from .-> PPB[DC1-PP-P1-B]
-    PPB --> FB[DC1-P1-A01-FEED-B<br/>redundant]
-    FB --> PDUB[DC1-P1-A01-PDU-B]
-    PDUB --> PSU2[DC1-P1-A01-TOR PSU2]
+    UPSB[UPS-B] --> BWB[BUSWAY-B]
+    BWB -. fed_from .-> PPB[POD1-ROW-A-A01-TAP-B]
+    PPB --> FB[POD1-ROW-A-A01-FEED-B<br/>32A, 400V 3-phase]
+    FB --> PDUB[POD1-ROW-A-A01-PDU-B]
+    PDUB --> PSU2[POD1-ROW-A-A01-TOR PSU2]
 ```
 
 ### Modeling decisions
 
 - **The Power Panel is the top of the NetBox power tree.** NetBox does not allow a cable into a Power Panel from above.
 - **UPS and Busway are Devices.** That gives them a device type, power ports and power outlets, and the UPS → Busway link is a real power cable. NetBox has no busway object, so the busway is a Device with the role `busway`.
-- **Busway → Power Panel uses a custom field `fed_from`** on the Power Panel, pointing to the busway Device. It is the only link in the chain that is not a cable (dashed line above).
-- **One Power Feed per side per rack.** Feed A is `primary`, Feed B is `redundant`. Values: 230V, single-phase, 16A, 80% max utilization.
+- **Busway → tap-off Panel uses a custom field `fed_from`** on the Power Panel, pointing to the busway Device. It is the only link in the chain that is not a cable (dashed line above).
+- **One tap-off Panel per rack per side** (`POD1-ROW-A-A01-TAP-A`), each with exactly **one Power Feed** — this is the real-world behavior of a busway tap-off box, not a shared panel feeding several racks.
+- **One Power Feed per side per rack.** Feed A is `primary`, Feed B is `redundant`. Values: **400V, 3-phase, 32A, 80% max utilization**. Rack PDUs are rated 32A 3-phase to match.
 
 ### Quantities
 
 | Component | Qty | Split |
 | :--- | :--- | :--- |
-| UPS | 2 | One per side, in `Electrical-Room-01` |
-| Busway | 4 | Side A and B per POD |
-| Power Panel | 4 | Side A and B per POD |
-| Power Feed | 16 | Two per rack |
-| Rack PDU | 16 | Two per rack |
+| UPS | 2 | One per side, in `Server-Room-01` |
+| Busway | 2 | One per side, spans the whole server room |
+| Power Panel (tap-off box) | 16 | One per rack per side |
+| Power Feed | 16 | One per tap-off box |
+| Rack PDU | 16 | Two per rack, 32A 3-phase |
 
 ---
 
@@ -160,7 +161,7 @@ NetAlertX scans the whole `/24` because ARP discovery needs it, but the diff scr
 | Component | Platform | Resources | Network | IP |
 | :--- | :--- | :--- | :--- | :--- |
 | Home router | Physical | – | Gateway | `192.168.1.1` |
-| `dc-lab-srv` | Ubuntu Server 26.04 LTS VM | 4 vCPU, 8 GB, 60 GB | Bridged VMnet0 | `192.168.1.80` |
+| `dc-lab-srv` | Ubuntu Server 26.04 LTS | Docker host | Bridged LAN | `192.168.1.80` |
 | EVE-NG | VM | 8 vCPU, 16 GB | Bridged VMnet0, `pnet0` = Cloud0 | `192.168.1.81` |
 | `DC1-CORE-01` / `02` | Cisco IOSvL2 in EVE-NG | ~1 GB each | Vlan197 → Cloud0 | `.91` / `.92` |
 | `DC1-P1-A01-TOR` / `DC1-P1-A02-TOR` | Cisco IOSvL2 | ~1 GB each | Vlan197 | `.93` / `.94` |
@@ -212,7 +213,7 @@ NetBox in Docker, API token v2, Python environment and the Ansible collection.
 - [ ] An Ansible check playbook connects to NetBox
 
 ### Stage 2 — Hierarchy & racks
-Region, Site, Locations (building, floor, rooms, PODs, rows) and 8 racks, from YAML via Python.
+Region, Site (`Tel Aviv`), Location (`DC01`, `Server-Room-01`, PODs, rows) and 8 racks, from YAML via Python.
 - [ ] The NetBox tree matches the IT Advisor mapping table
 - [ ] A second run reports `0 created, 0 updated`
 
@@ -221,8 +222,8 @@ Manufacturers, device types from the NetBox Device Type Library, roles, ToRs, Co
 - [ ] All 8 rack elevations are populated, front and rear
 
 ### Stage 4 — Power, cabling & IPAM
-The full power chain, uplinks from every ToR to both Cores, VLAN 197, prefix `192.168.1.0/24` with IP range `192.168.1.80`–`.99` for the lab, and primary IPs for the switches. The `fed_from` custom field is added here.
-- [ ] Power trace from a ToR's PSU1 reaches `DC1-PP-P1-A`, and from PSU2 reaches `DC1-PP-P1-B`
+The full power chain, uplinks from every ToR to both Cores, VLAN 197, prefix `192.168.1.0/24` with IP range `192.168.1.80`–`.99` for the lab, and primary IPs for the switches. The `fed_from` custom field and the TIA-942 cabling-area tags (MDA/EDA) are added here.
+- [ ] Power trace from a ToR's PSU1 reaches its `-TAP-A` panel, and from PSU2 reaches its `-TAP-B` panel
 - [ ] Every ToR has two uplink cables, one to each Core
 - [ ] Every switch running in EVE-NG has a primary IP in NetBox
 
