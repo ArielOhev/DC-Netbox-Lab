@@ -122,7 +122,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 
 - [x] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
 - [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
-- [ ] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
+- [x] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
 - [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
 - [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.

@@ -1,0 +1,49 @@
+# DC1 hierarchy: Region -> Site -> nested Locations -> Racks.
+# Read by scripts/create_hierarchy.py (Stage 2). See docs/design.md section 2.
+#
+# A Location's `name` is what shows in NetBox (no POD/Row prefix baked in, per
+# the design doc); its `slug` may still carry the full path so ROW-A under
+# POD-1 and ROW-A under POD-2 don't collide. Racks are named site-wide
+# (A01-A08, B01-B08) so their slugs never collide and need no disambiguation.
+
+region:
+  name: Israel
+  slug: israel
+
+site:
+  name: Tel Aviv
+  slug: tel-aviv
+  status: active
+
+# Rack defaults shared by all 16 racks (Stage 2 only; devices come in Stage 3).
+rack_defaults:
+  status: active
+  form_factor: 4-post-frame
+  width: 19
+  u_height: 42
+
+locations:
+  - name: DC01
+    slug: dc01
+    children:
+      - name: Server-Room-01
+        slug: server-room-01
+        children:
+          - name: POD-1
+            slug: pod-1
+            children:
+              - name: ROW-A
+                slug: pod-1-row-a
+                racks: [A01, A02, A03, A04]
+              - name: ROW-B
+                slug: pod-1-row-b
+                racks: [B01, B02, B03, B04]
+          - name: POD-2
+            slug: pod-2
+            children:
+              - name: ROW-A
+                slug: pod-2-row-a
+                racks: [A05, A06, A07, A08]
+              - name: ROW-B
+                slug: pod-2-row-b
+                racks: [B05, B06, B07, B08]
