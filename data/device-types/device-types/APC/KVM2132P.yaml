@@ -1,0 +1,95 @@
+---
+manufacturer: APC
+model: KVM2132P
+slug: apc-kvm2132p
+part_number: KVM2132P
+u_height: 1
+is_full_depth: false
+weight: 1.8
+weight_unit: kg
+airflow: passive
+comments: >-
+  APC KVM 2G, Enterprise Digital/IP, 32-Port, 1U.
+  Dimensions: 42.4 x 23.8 x 4.25 cm. Max power consumption: 25.9W (100-240VAC, 1.0A).
+  Supports Virtual Media, Panel Array (up to 42 servers), and PDU power control.
+interfaces:
+  - name: LAN1
+    type: 1000base-t
+    mgmt_only: true
+  - name: LAN2
+    type: 1000base-t
+    mgmt_only: true
+power-ports:
+  - name: PSU1
+    type: iec-60320-c14
+    maximum_draw: 26
+  - name: PSU2
+    type: iec-60320-c14
+    maximum_draw: 26
+console-ports:
+  - name: Serial
+    type: rj-45
+  - name: Port 1
+    type: rj-45
+  - name: Port 2
+    type: rj-45
+  - name: Port 3
+    type: rj-45
+  - name: Port 4
+    type: rj-45
+  - name: Port 5
+    type: rj-45
+  - name: Port 6
+    type: rj-45
+  - name: Port 7
+    type: rj-45
+  - name: Port 8
+    type: rj-45
+  - name: Port 9
+    type: rj-45
+  - name: Port 10
+    type: rj-45
+  - name: Port 11
+    type: rj-45
+  - name: Port 12
+    type: rj-45
+  - name: Port 13
+    type: rj-45
+  - name: Port 14
+    type: rj-45
+  - name: Port 15
+    type: rj-45
+  - name: Port 16
+    type: rj-45
+  - name: Port 17
+    type: rj-45
+  - name: Port 18
+    type: rj-45
+  - name: Port 19
+    type: rj-45
+  - name: Port 20
+    type: rj-45
+  - name: Port 21
+    type: rj-45
+  - name: Port 22
+    type: rj-45
+  - name: Port 23
+    type: rj-45
+  - name: Port 24
+    type: rj-45
+  - name: Port 25
+    type: rj-45
+  - name: Port 26
+    type: rj-45
+  - name: Port 27
+    type: rj-45
+  - name: Port 28
+    type: rj-45
+  - name: Port 29
+    type: rj-45
+  - name: Port 30
+    type: rj-45
+  - name: Port 31
+    type: rj-45
+  - name: Port 32
+    type: rj-45

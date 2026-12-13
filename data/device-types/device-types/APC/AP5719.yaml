@@ -1,0 +1,25 @@
+---
+manufacturer: APC
+model: AP5719
+slug: apc-ap5719
+part_number: AP5719
+u_height: 1
+is_full_depth: false
+weight: 8.5
+weight_unit: kg
+airflow: passive
+comments: >-
+  APC 19" Rack LCD Console (1U) with integrated keyboard and touchpad.
+  Dimensions (HxWxD): 44 x 482 x 665 mm. Input voltage: 100-240VAC.
+power-ports:
+  - name: PSU
+    type: iec-60320-c14
+console-ports:
+  - name: KVM-In
+    type: db-25
+  - name: USB-In
+    type: usb-a
+  - name: PS2-Keyboard
+    type: mini-din-8
+  - name: PS2-Mouse
+    type: mini-din-8
