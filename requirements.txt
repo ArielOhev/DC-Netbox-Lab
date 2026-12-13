@@ -4,4 +4,5 @@ pynetbox>=7.5.0
 python-dotenv>=1.0.1
 requests>=2.31.0
 PyYAML>=6.0.1
+openpyxl>=3.1.0
 ansible-core>=2.17

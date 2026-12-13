@@ -1,7 +1,7 @@
 ---
 manufacturer: Fibernet
-model: STAR400 2U High Density ODF
-slug: fibernet-fstar400-2u
+model: STAR 2U High Density ODF
+slug: star-2u-high-density-odf
 part_number: FSTAR400-2U
 u_height: 2
 is_full_depth: true
