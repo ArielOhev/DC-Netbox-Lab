@@ -35,3 +35,6 @@ docker/volumes/
 *.swp
 .DS_Store
 Thumbs.db
+
+
+node_modules/
