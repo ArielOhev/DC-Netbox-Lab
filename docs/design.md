@@ -117,7 +117,7 @@ The A side (`UPS-A`/`BUSWAY-A`) always feeds each rack's **left** tap-off/feed/P
 - **UPS and Busway are Devices.** That gives them a device type, power ports and power outlets, and the UPS → Busway link is a real power cable. NetBox has no busway object, so the busway is a Device with the role `busway`.
 - **Busway → tap-off Panel uses a custom field `fed_from`** on the Power Panel, pointing to the busway Device. It is the only link in the chain that is not a cable (dashed line above).
 - **One tap-off Panel per rack per side** (`A01-TAP-OFF-left`), each with exactly **one Power Feed** — this is the real-world behavior of a busway tap-off box, not a shared panel feeding several racks.
-- **One Power Feed per side per rack.** The left feed is `primary`, the right is `redundant`. Values: **400V, 3-phase, 32A, 80% max utilization**. Rack PDUs are rated 32A 3-phase to match.
+- **One Power Feed per side per rack.** Both feeds are `primary` (Active-Active, not Active-Passive) — each side's UPS/Busway/Panel/Feed/PDU chain is fully independent and active at all times, not a hot standby. Values: **400V, 3-phase, 32A, 80% max utilization**. Rack PDUs are rated 32A 3-phase to match.
 
 ### Quantities
 
