@@ -1,0 +1,185 @@
+---
+manufacturer: RiT
+model: Modular Keystone 24 Copper Frame (UTP)
+slug: rit-modular-keystone-24-copper-frame-utp
+part_number: R3735081
+u_height: 1
+is_full_depth: false
+weight: 0.35
+weight_unit: kg
+airflow: passive
+comments: >-
+  RiT Modular Keystone 24 Copper Frame (UTP, 24-Port, 1U).
+  Compatible with SMARTen, CLASSix, and Giga Keystone jacks (STP version: R3735082).
+  Dimensions (HxWxD): 44.4 x 482.6 x 105 mm (with cable management tray).
+  Material: Black silk-screened aluminum with transparent label holders.
+front-ports:
+  - name: Port 1
+    type: 8p8c
+    rear_port: Rear 1
+    rear_port_position: 1
+  - name: Port 2
+    type: 8p8c
+    rear_port: Rear 2
+    rear_port_position: 1
+  - name: Port 3
+    type: 8p8c
+    rear_port: Rear 3
+    rear_port_position: 1
+  - name: Port 4
+    type: 8p8c
+    rear_port: Rear 4
+    rear_port_position: 1
+  - name: Port 5
+    type: 8p8c
+    rear_port: Rear 5
+    rear_port_position: 1
+  - name: Port 6
+    type: 8p8c
+    rear_port: Rear 6
+    rear_port_position: 1
+  - name: Port 7
+    type: 8p8c
+    rear_port: Rear 7
+    rear_port_position: 1
+  - name: Port 8
+    type: 8p8c
+    rear_port: Rear 8
+    rear_port_position: 1
+  - name: Port 9
+    type: 8p8c
+    rear_port: Rear 9
+    rear_port_position: 1
+  - name: Port 10
+    type: 8p8c
+    rear_port: Rear 10
+    rear_port_position: 1
+  - name: Port 11
+    type: 8p8c
+    rear_port: Rear 11
+    rear_port_position: 1
+  - name: Port 12
+    type: 8p8c
+    rear_port: Rear 12
+    rear_port_position: 1
+  - name: Port 13
+    type: 8p8c
+    rear_port: Rear 13
+    rear_port_position: 1
+  - name: Port 14
+    type: 8p8c
+    rear_port: Rear 14
+    rear_port_position: 1
+  - name: Port 15
+    type: 8p8c
+    rear_port: Rear 15
+    rear_port_position: 1
+  - name: Port 16
+    type: 8p8c
+    rear_port: Rear 16
+    rear_port_position: 1
+  - name: Port 17
+    type: 8p8c
+    rear_port: Rear 17
+    rear_port_position: 1
+  - name: Port 18
+    type: 8p8c
+    rear_port: Rear 18
+    rear_port_position: 1
+  - name: Port 19
+    type: 8p8c
+    rear_port: Rear 19
+    rear_port_position: 1
+  - name: Port 20
+    type: 8p8c
+    rear_port: Rear 20
+    rear_port_position: 1
+  - name: Port 21
+    type: 8p8c
+    rear_port: Rear 21
+    rear_port_position: 1
+  - name: Port 22
+    type: 8p8c
+    rear_port: Rear 22
+    rear_port_position: 1
+  - name: Port 23
+    type: 8p8c
+    rear_port: Rear 23
+    rear_port_position: 1
+  - name: Port 24
+    type: 8p8c
+    rear_port: Rear 24
+    rear_port_position: 1
+rear-ports:
+  - name: Rear 1
+    type: 8p8c
+    positions: 1
+  - name: Rear 2
+    type: 8p8c
+    positions: 1
+  - name: Rear 3
+    type: 8p8c
+    positions: 1
+  - name: Rear 4
+    type: 8p8c
+    positions: 1
+  - name: Rear 5
+    type: 8p8c
+    positions: 1
+  - name: Rear 6
+    type: 8p8c
+    positions: 1
+  - name: Rear 7
+    type: 8p8c
+    positions: 1
+  - name: Rear 8
+    type: 8p8c
+    positions: 1
+  - name: Rear 9
+    type: 8p8c
+    positions: 1
+  - name: Rear 10
+    type: 8p8c
+    positions: 1
+  - name: Rear 11
+    type: 8p8c
+    positions: 1
+  - name: Rear 12
+    type: 8p8c
+    positions: 1
+  - name: Rear 13
+    type: 8p8c
+    positions: 1
+  - name: Rear 14
+    type: 8p8c
+    positions: 1
+  - name: Rear 15
+    type: 8p8c
+    positions: 1
+  - name: Rear 16
+    type: 8p8c
+    positions: 1
+  - name: Rear 17
+    type: 8p8c
+    positions: 1
+  - name: Rear 18
+    type: 8p8c
+    positions: 1
+  - name: Rear 19
+    type: 8p8c
+    positions: 1
+  - name: Rear 20
+    type: 8p8c
+    positions: 1
+  - name: Rear 21
+    type: 8p8c
+    positions: 1
+  - name: Rear 22
+    type: 8p8c
+    positions: 1
+  - name: Rear 23
+    type: 8p8c
+    positions: 1
+  - name: Rear 24
+    type: 8p8c
+    positions: 1
