@@ -35,20 +35,24 @@ def _location_ancestry(locations_by_id: dict[int, dict], location: dict | None) 
     return names
 
 
-def _full_location_path(
+LOCATION_COLUMNS = ["Site", "DC", "Server Room", "POD", "Row", "Rack"]
+
+
+def _location_columns(
     locations_by_id: dict[int, dict],
     site: dict | None,
     location: dict | None,
-    trailing_name: str | None = None,
-) -> str:
-    """Build "Site / ... / Row / Rack" for a Device or Rack: its Site, then
-    its Location's full ancestry, then `trailing_name` (a Device's rack, or
-    omitted for a Rack itself, which is already the ancestry's leaf)."""
-    parts = [(site or {}).get("name", "")]
-    parts.extend(_location_ancestry(locations_by_id, location))
-    if trailing_name:
-        parts.append(trailing_name)
-    return " / ".join(part for part in parts if part)
+    rack_name: str | None = None,
+) -> list[str]:
+    """One value per level of docs/design.md section 2's hierarchy - Site,
+    DC, Server Room, POD, Row, Rack - for a Device or Rack. This lab's
+    Location tree is a fixed 4-deep nesting under Site (DC01 ->
+    Server-Room-01 -> POD-n -> ROW-x), so ancestry position maps directly
+    to a column; a Device with no rack (the UPS/Busway site equipment) or
+    whose Location sits above ROW level is blank from that column on."""
+    ancestry = _location_ancestry(locations_by_id, location)
+    ancestry += [""] * (4 - len(ancestry))
+    return [(site or {}).get("name", ""), *ancestry[:4], rack_name or ""]
 
 
 def power_redundancy_report(devices: list[dict], power_ports: list[dict], locations: list[dict]) -> dict:
@@ -95,13 +99,13 @@ def power_redundancy_report(devices: list[dict], power_ports: list[dict], locati
 
         if issues:
             rack = device.get("rack") or {}
-            full_location_path = _full_location_path(
+            location_columns = _location_columns(
                 locations_by_id, device.get("site"), device.get("location"), rack.get("name")
             )
             rows.append(
                 [
                     device["name"],
-                    full_location_path,
+                    *location_columns,
                     role.get("name", ""),
                     "; ".join(issues),
                     total,
@@ -111,15 +115,7 @@ def power_redundancy_report(devices: list[dict], power_ports: list[dict], locati
             )
 
     rows.sort(key=lambda row: row[0])
-    header = [
-        "Device",
-        "Full Location Path",
-        "Role",
-        "Issue",
-        "Power Ports",
-        "Left Count",
-        "Right Count",
-    ]
+    header = ["Device", *LOCATION_COLUMNS, "Role", "Issue", "Power Ports", "Left Count", "Right Count"]
     return {"csv": _to_csv(header, rows), "problem_count": len(rows)}
 
 
@@ -156,12 +152,12 @@ def rack_weight_report(
         over_threshold = percent is not None and percent >= 80
 
         if over_threshold or missing:
-            full_location_path = _full_location_path(
+            location_columns = _location_columns(
                 locations_by_id, rack.get("site"), rack.get("location"), rack["name"]
             )
             rows.append(
                 [
-                    full_location_path,
+                    *location_columns,
                     round(total_weight, 2),
                     max_weight if max_weight is not None else "",
                     round(percent, 1) if percent is not None else "",
@@ -170,9 +166,9 @@ def rack_weight_report(
                 ]
             )
 
-    rows.sort(key=lambda row: row[0])
+    rows.sort(key=lambda row: row[LOCATION_COLUMNS.index("Rack")])
     header = [
-        "Full Location Path",
+        *LOCATION_COLUMNS,
         "Equipment Weight (kg)",
         "Max Weight (kg)",
         "Percent",
@@ -203,13 +199,13 @@ def data_quality_report(devices: list[dict], rules: dict, locations: list[dict])
         role = device.get("role") or {}
         required = role_rules.get(role.get("slug"), {}).get("requires", default_fields)
         rack = device.get("rack") or {}
-        full_location_path = _full_location_path(
+        location_columns = _location_columns(
             locations_by_id, device.get("site"), device.get("location"), rack.get("name")
         )
 
         row = [
             device["name"],
-            full_location_path,
+            *location_columns,
             device.get("position") if device.get("position") is not None else "",
             role.get("name", ""),
         ]
@@ -224,7 +220,7 @@ def data_quality_report(devices: list[dict], rules: dict, locations: list[dict])
         rows.append(row)
 
     rows.sort(key=lambda row: row[0])
-    header = ["Device", "Full Location Path", "Position (U)", "Role"] + [
+    header = ["Device", *LOCATION_COLUMNS, "Position (U)", "Role"] + [
         field.replace("_", " ").title() for field in all_fields
     ]
     return {"csv": _to_csv(header, rows), "problem_count": problem_count}
