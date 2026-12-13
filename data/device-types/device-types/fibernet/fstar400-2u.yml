@@ -1,0 +1,10 @@
+---
+manufacturer: Fibernet
+model: STAR400 2U High Density ODF
+slug: fibernet-fstar400-2u
+part_number: FSTAR400-2U
+u_height: 2
+is_full_depth: true
+weight: 8.5
+weight_unit: kg
+comments: Compact modular ODF rated up to 400G, 6 pull-out trays / up to 36 modules (half the tray count of FSTAR-4U's 12 trays, consistent with 2U vs 4U). Up to 144 duplex connections (288 fibers) or 92 MTP ports (1152 fibers). Passive, 0W power draw. Packed weight.
