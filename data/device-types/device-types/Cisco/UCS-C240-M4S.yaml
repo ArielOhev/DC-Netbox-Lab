@@ -4,6 +4,8 @@ model: UCS-C240-M4S
 slug: cisco-ucs-c240-m4s
 part_number: UCS-C240M4S
 u_height: 2
+weight: 28.4
+weight_unit: kg
 is_full_depth: true
 console-ports:
   - name: Con

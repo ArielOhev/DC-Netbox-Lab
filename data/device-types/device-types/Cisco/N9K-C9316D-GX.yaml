@@ -4,6 +4,8 @@ model: Nexus 9316D-GX
 part_number: N9K-C9316D-GX
 slug: cisco-n9k-c9316d-gx
 u_height: 1
+weight: 12.34
+weight_unit: kg
 is_full_depth: true
 console-ports:
   - name: console

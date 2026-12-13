@@ -4,6 +4,8 @@ model: Nexus 9336PQ
 part_number: N9K-C9336PQ
 slug: cisco-n9k-c9336pq
 u_height: 2
+weight: 13.5
+weight_unit: kg
 is_full_depth: true
 front_image: true
 rear_image: true
