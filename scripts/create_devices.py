@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Stage 4: create the Row A devices from the inventory plan spreadsheet.
+"""Stage 4: create the Row A/B devices from the inventory plan spreadsheet.
 
-Reads data/Inventory/DC1_ROW_A_Inventory_Plan.xlsx (sheet
+Reads data/Inventory/DC1_ROW_A_B_Inventory_Plan-v1.xlsx (sheet
 All_Devices_Master) and creates/reconciles one NetBox Device per row:
-DeviceType and DeviceRole are looked up (never created here - vendor the
-type or run scripts/create_device_roles.py first if one's missing), and the
-device is placed in its rack at the parsed position/face, or - for a row
-whose Rack Face is "Child" (a blade) - installed into its parent chassis's
-named device bay instead.
+Rack, DeviceType and DeviceRole are all looked up (never created here -
+create the rack, vendor the type, or run scripts/create_device_roles.py
+first if one's missing), and the device is placed in its rack at the
+parsed position/face, or - for a row whose Rack Face is "Child" (a blade)
+- installed into its parent chassis's named device bay instead.
 
 Rows are processed in two passes so a chassis is always created before the
 blades that get installed into it, regardless of row order in the sheet.
 
 Usage (from the repo root, with the venv active):
-    python scripts/create_row_a_devices.py
-    python scripts/create_row_a_devices.py --rack A1 --rack A03
+    python scripts/create_devices.py
+    python scripts/create_devices.py --rack A01 --rack B03
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from dotenv import load_dotenv
 from pynetbox.core.response import Record
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-INVENTORY_XLSX = REPO_ROOT / "data" / "Inventory" / "DC1_ROW_A_Inventory_Plan.xlsx"
+INVENTORY_XLSX = REPO_ROOT / "data" / "Inventory" / "DC1_ROW_A_B_Inventory_Plan-v1.xlsx"
 SHEET_NAME = "All_Devices_Master"
 
 
@@ -80,14 +80,9 @@ def connect() -> pynetbox.api:
     return nb
 
 
-def normalize_rack_name(name: str) -> str:
-    """Zero-pad a rack name's numeric suffix: "A1" and "A01" both -> "A01"."""
-    text = str(name).strip().upper()
-    match = re.match(r"^([A-Z]+)(\d+)$", text)
-    if not match:
-        return text
-    letters, digits = match.groups()
-    return f"{letters}{int(digits):02d}"
+def clean_rack_name(name: str) -> str:
+    """Strip and upper-case a rack name for comparison (already zero-padded in the sheet)."""
+    return str(name).strip().upper()
 
 
 def read_inventory_rows(path: Path) -> list[dict[str, Any]]:
@@ -101,7 +96,7 @@ def read_inventory_rows(path: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for raw_row in worksheet.iter_rows(values_only=True):
         if header is None:
-            if raw_row and raw_row[0] == "Rack Name":
+            if raw_row and "Rack Name" in raw_row:
                 header = raw_row
             continue
         if not raw_row or raw_row[0] in (None, "TOTAL"):
@@ -109,7 +104,7 @@ def read_inventory_rows(path: Path) -> list[dict[str, Any]]:
         rows.append(dict(zip(header, raw_row)))
 
     if header is None:
-        fail(f"{path}: couldn't find the header row (expected 'Rack Name' in column A)")
+        fail(f"{path}: couldn't find the header row (expected a 'Rack Name' column)")
     return rows
 
 
@@ -299,8 +294,8 @@ def main() -> None:
         action="append",
         metavar="NAME",
         help=(
-            "Only process this rack (matches the Excel's unpadded Rack Name "
-            "column, e.g. A1 or A01 - normalized before comparing). Repeatable. "
+            "Only process this rack (matches the Excel's Rack Name column, "
+            "e.g. A01 or B03 - case-insensitive). Repeatable. "
             "Default: every rack in the sheet."
         ),
     )
@@ -310,13 +305,13 @@ def main() -> None:
         fail(f"{INVENTORY_XLSX} not found.")
 
     wanted_racks = (
-        {normalize_rack_name(name) for name in args.rack} if args.rack else None
+        {clean_rack_name(name) for name in args.rack} if args.rack else None
     )
 
     rows = read_inventory_rows(INVENTORY_XLSX)
     if wanted_racks is not None:
         rows = [
-            row for row in rows if normalize_rack_name(row["Rack Name"]) in wanted_racks
+            row for row in rows if clean_rack_name(row["Rack Name"]) in wanted_racks
         ]
         if not rows:
             fail(f"no inventory rows matched --rack {sorted(wanted_racks)}")
@@ -336,7 +331,7 @@ def main() -> None:
         child_rows = [r for r in rows if str(r["Rack Face"]).strip() == "Child"]
 
         for row in non_child_rows:
-            rack = find_rack(nb, normalize_rack_name(row["Rack Name"]), rack_cache)
+            rack = find_rack(nb, clean_rack_name(row["Rack Name"]), rack_cache)
             device_type = find_device_type(
                 nb, row["Manufacturer"], row["Device Type (Model)"], device_type_cache
             )
@@ -349,7 +344,7 @@ def main() -> None:
                 created_devices.append(device)
 
         for row in child_rows:
-            rack = find_rack(nb, normalize_rack_name(row["Rack Name"]), rack_cache)
+            rack = find_rack(nb, clean_rack_name(row["Rack Name"]), rack_cache)
             device_type = find_device_type(
                 nb, row["Manufacturer"], row["Device Type (Model)"], device_type_cache
             )
