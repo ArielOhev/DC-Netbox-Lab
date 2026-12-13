@@ -52,7 +52,10 @@ MODULE_TYPE_FIELDS = (
 )
 
 # Each vendored YAML's component list -> (pynetbox endpoint, fields to copy as-is).
-# power-outlets also gets its power_port resolved by name (handled separately).
+# power-outlets also gets its power_port resolved by name, and front-ports its
+# rear_port, both handled separately below. rear-ports must be synced before
+# front-ports, since a front-port's rear_port is looked up by name among the
+# rear-ports already created for this owner - dict order here is that order.
 # device-bays and module-bays only ever appear on DeviceType YAMLs (a chassis
 # holding child blades and/or swappable IO/PSU modules); ModuleType YAMLs only
 # use the component keys above those two.
@@ -64,6 +67,12 @@ COMPONENT_ENDPOINTS = {
     ),
     "power-outlets": ("power_outlet_templates", ("name", "type", "feed_leg")),
     "interfaces": ("interface_templates", ("name", "type", "mgmt_only")),
+    "rear-ports": (
+        "rear_port_templates",
+        ("name", "type", "positions", "color"),
+    ),
+    # front-ports' rear-port link isn't a plain field - see ensure_front_port.
+    "front-ports": ("front_port_templates", ("name", "type", "color")),
     "module-bays": ("module_bay_templates", ("name", "label", "position")),
     "device-bays": ("device_bay_templates", ("name", "label")),
 }
@@ -193,6 +202,56 @@ def ensure_component(
     return component
 
 
+def ensure_front_port(
+    endpoint: Any,
+    owner_kind: str,
+    owner: Record,
+    item: dict[str, Any],
+    rear_port: Record,
+    counters: Counters,
+) -> Record:
+    """Get or create one front-port template and its 1:1 rear-port mapping.
+
+    Unlike every other component, FrontPortTemplate's rear-port link isn't a
+    flat field: NetBox 4.x writes/reads it as `rear_ports`, a list of
+    {rear_port, rear_port_position, position} mappings, to support a front
+    port spanning several rear-port positions (e.g. a fiber trunk). We only
+    ever write a single mapping here (position 1), matching every front-port
+    YAML seen so far; the generic field-diff in update_if_changed can't compare
+    that list meaningfully (it reads back as Records, not plain dicts), so the
+    mapping is checked and updated by hand instead.
+    """
+    name = item["name"]
+    rear_port_position = item.get("rear_port_position", 1)
+    fields: dict[str, Any] = {"name": name, "type": item["type"], owner_kind: owner.id}
+    if "color" in item:
+        fields["color"] = item["color"]
+    mapping = [
+        {"rear_port": rear_port.id, "rear_port_position": rear_port_position, "position": 1}
+    ]
+
+    component = endpoint.get(**{f"{owner_kind}_id": owner.id}, name=name)
+    if component is None:
+        component = endpoint.create(**fields, rear_ports=mapping)
+        counters.created += 1
+        return component
+
+    current_mapping = [
+        (m.rear_port, m.rear_port_position) for m in (component.rear_ports or [])
+    ]
+    changed = {
+        key: value for key, value in fields.items() if current_value(component, key) != value
+    }
+    if current_mapping != [(rear_port.id, rear_port_position)]:
+        changed["rear_ports"] = mapping
+    if changed:
+        component.update(changed)
+        counters.updated += 1
+    else:
+        counters.unchanged += 1
+    return component
+
+
 def sync_components(
     nb: pynetbox.api,
     owner_kind: str,
@@ -202,10 +261,22 @@ def sync_components(
 ) -> None:
     """Create/reconcile every component template `owner`'s YAML spec lists."""
     power_ports: dict[str, Record] = {}
+    rear_ports: dict[str, Record] = {}
 
     for key, (endpoint_name, fields_to_copy) in COMPONENT_ENDPOINTS.items():
         endpoint = getattr(nb.dcim, endpoint_name)
         for item in spec.get(key, []):
+            if key == "front-ports" and "rear_port" in item:
+                rear_port = rear_ports.get(item["rear_port"])
+                if rear_port is None:
+                    fail(
+                        f"{spec.get('slug', spec['model'])}: front-port "
+                        f"{item['name']!r} references unknown rear-port "
+                        f"{item['rear_port']!r}"
+                    )
+                ensure_front_port(endpoint, owner_kind, owner, item, rear_port, counters)
+                continue
+
             fields = {field: item[field] for field in fields_to_copy if field in item}
             if key == "power-outlets" and "power_port" in item:
                 power_port = power_ports.get(item["power_port"])
@@ -219,6 +290,8 @@ def sync_components(
             component = ensure_component(endpoint, owner_kind, owner, fields, counters)
             if key == "power-ports":
                 power_ports[component.name] = component
+            if key == "rear-ports":
+                rear_ports[component.name] = component
 
 
 def ensure_module_type(
