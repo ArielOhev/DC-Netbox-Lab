@@ -10,6 +10,11 @@ airflow: front-to-rear
 comments: |
   [Specsheet](https://servermall.ru/upload/datasheet/dell-poweredge-r750-datasheet.pdf)
   [Technical Guide](https://i.dell.com/sites/csdocuments/Product_Docs/en/poweredge-r750-technical-guide.pdf)
+power-ports:
+  - name: PSU1
+    type: iec-60320-c14
+  - name: PSU2
+    type: iec-60320-c14
 console-ports:
   - name: Rear Serial
     type: de-9
