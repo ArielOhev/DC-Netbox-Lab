@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Stage 4: cable the two real Cable links in the power chain, per
-docs/design.md section 4 (UPS -> Busway -> Power Panel -> Power Feed ->
-Rack PDU -> server). Busway -> Panel is skipped here: it's the "fed_from"
-custom field set by scripts/create_power_infrastructure.py, not a Cable
-(a busway tap isn't a discrete terminable connector in NetBox's model).
+"""Stage 4: cable the real Cable links in the power chain, per
+docs/design.md section 4 (UPS -> Busway -> Rack PDU -> server).
 
 Creates, idempotently:
 
 - 2 cables, UPS's "Output" power-outlet <-> its side's Busway's "Input"
   power-port (UPS-A <-> Busway-A, UPS-B <-> Busway-B).
-- 32 cables, one per rack per side: "<rack>-FEED-<left/right>" (a
-  PowerFeed, terminable directly) <-> "<rack>-<left/right>-PDU"'s power
-  port (looked up by querying the PDU's own power-ports, not hardcoded,
-  since AP8886's single port isn't named "Input"/"Output").
+- 32 cables, one per rack per side: that rack's tap-off PowerOutlet on
+  the feeding Busway (Busway-A's "<rack>-L", Busway-B's "<rack>-R",
+  created by scripts/create_power_infrastructure.py) <-> the matching
+  "<rack>-<left/right>-PDU"'s power port (looked up by querying the
+  PDU's own power-ports, not hardcoded, since AP8886's single port isn't
+  named "Input"/"Output").
 
 PDU -> server cabling is a later step, once Stage 4 inventory decides
 server power-port assignments.
@@ -101,7 +100,7 @@ def power_port(nb: pynetbox.api, device: Record, name: str | None = None) -> Rec
 
 def endpoint_label(side: Record) -> str:
     """Describe a termination endpoint for logging: a Device-owned
-    component is "<device>/<name>"; a PowerFeed (no Device) is just its
+    component is "<device>/<name>"; anything without a Device is just its
     own name."""
     device = getattr(side, "device", None)
     return f"{device.name}/{side.name}" if device is not None else side.name
@@ -130,16 +129,18 @@ def ensure_cable(
 
 
 def main() -> None:
-    """Cable UPS<->Busway and Feed<->PDU, idempotently."""
+    """Cable UPS<->Busway and Outlet<->PDU, idempotently."""
     nb = connect()
     counters = Counters()
 
     try:
-        for side, letter in (("A", "left"), ("B", "right")):
+        busways: dict[str, Record] = {}
+        for side in ("A", "B"):
             ups = nb.dcim.devices.get(name=f"UPS-{side}")
             busway = nb.dcim.devices.get(name=f"Busway-{side}")
             if ups is None or busway is None:
                 fail(f"UPS-{side} or Busway-{side} not found - run create_power_infrastructure.py first")
+            busways[side] = busway
             ensure_cable(
                 nb,
                 power_outlet(nb, ups, "Output"),
@@ -149,19 +150,22 @@ def main() -> None:
                 counters,
             )
 
+        # A feeds every rack's left PDU (outlet suffix "L"), B feeds right ("R")
         for rack_name in RACK_NAMES:
-            for side in ("left", "right"):
-                feed = nb.dcim.power_feeds.get(name=f"{rack_name}-FEED-{side}")
-                pdu = nb.dcim.devices.get(name=f"{rack_name}-{side}-PDU")
-                if feed is None or pdu is None:
+            for side, letter in (("A", "L"), ("B", "R")):
+                pdu_side = "left" if letter == "L" else "right"
+                busway = busways[side]
+                outlet = nb.dcim.power_outlets.get(device_id=busway.id, name=f"{rack_name}-{letter}")
+                pdu = nb.dcim.devices.get(name=f"{rack_name}-{pdu_side}-PDU")
+                if outlet is None or pdu is None:
                     fail(
-                        f"{rack_name}-FEED-{side} or {rack_name}-{side}-PDU not found - "
-                        "run create_power_infrastructure.py first"
+                        f"{busway.name}/{rack_name}-{letter} or {rack_name}-{pdu_side}-PDU "
+                        "not found - run create_power_infrastructure.py first"
                     )
                 ensure_cable(
                     nb,
-                    feed,
-                    "dcim.powerfeed",
+                    outlet,
+                    "dcim.poweroutlet",
                     power_port(nb, pdu),
                     "dcim.powerport",
                     counters,

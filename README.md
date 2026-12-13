@@ -29,17 +29,17 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 | Racks | 2 PODs × 2 rows × 4 racks = 16 racks. A rack is just named by its own number (`A01`–`A08`, `B01`–`B08`, sequential site-wide) — the Row/POD it's in is tracked by NetBox's own Location field, not baked into the name |
 | Per rack | 1 ToR switch, 2–3 placeholder servers, 2 rack PDUs (`<rack>-left-PDU` / `<rack>-right-PDU`, 0U, rear, vertical) |
 | Network | Core pair, one in the first rack of each POD. Each ToR has 2 uplinks, one to each Core — 32 uplink cables in total. |
-| Power | Two fully separate sides, modeled on a real busway tap-off: **UPS → Busway → tap-off Panel (one per rack per side) → Power Feed (400V, 3-phase, 32A) → Rack PDU**. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
+| Power | Two fully separate, Active-Active sides, modeled on a real busway tap-off: **UPS → Busway → tap-off PowerOutlet (one per rack per side) → Rack PDU**, every hop a real Cable. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
 
 Full naming conventions are in [docs/design.md](docs/design.md).
 
 ### Power chain
 
-NetBox models the Power Panel as the top of the power tree, so the upstream gear is modeled explicitly, matching how a real track busway (e.g. Starline) feeds racks through tap-off boxes:
+Matching how a real track busway (e.g. Starline) feeds racks through tap-off boxes, every hop is modeled as a real, cable-terminable NetBox object - no custom field bridging a gap:
 
 - **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables. Both live in the server room — there is no separate electrical room in this lab.
-- **Busway → tap-off Panel** is recorded in a custom field `fed_from` on the Power Panel, since NetBox has no cable above a panel. Each rack has its own tap-off Panel per side (not one shared panel per POD), each with exactly one Power Feed.
-- Each rack gets **Feed A (primary)** and **Feed B (redundant)**: 400V, 3-phase, 32A, 80% max utilization.
+- **Busway → tap-off** is a Device-level PowerOutlet directly on the Busway (one per rack per side, `<rack>-L`/`<rack>-R`), not from its shared DeviceType template, since Busway-A and Busway-B each need a different 16-outlet set. Cabled straight to that rack's PDU.
+- Both sides are Active-Active, not primary/redundant — each side's UPS/Busway/PDU chain is fully independent and active at all times.
 
 ---
 

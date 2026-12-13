@@ -1,26 +1,40 @@
 #!/usr/bin/env python3
-"""Stage 4: build the A/B power chain (UPS -> Busway -> Power Panel ->
-Power Feed -> Rack PDU), per docs/design.md section 4.
+"""Stage 4: build the A/B power chain (UPS -> Busway -> Rack PDU), per
+docs/design.md section 4.
+
+A busway tap-off IS a discrete, cable-terminable connector in NetBox: it's
+modeled as a PowerOutlet directly on the Busway Device, with its
+power_port set to the Busway's own "Input" PowerPort. That makes the
+Busway->PDU link a real Cable, like every other hop in the chain - no
+custom field needed. (An earlier version of this script modeled the
+tap-off as a separate PowerPanel Device object, linked to its Busway only
+through a "fed_from" custom field, because a Cable needs a discrete
+terminable port on both ends and a tap-off was assumed not to have one.
+That assumption was wrong, and this script also tears down whatever's
+left of that old model, so it's safe to re-run against a NetBox that
+still has it.)
 
 Idempotently creates, for the whole site:
 
 - One DeviceRole "Power" (for UPS, Busway and Rack PDU Devices).
-- One custom field "fed_from" on PowerPanel (type object -> dcim.device),
-  recording which Busway Device feeds a tap-off Panel - NetBox can't model
-  a busway tap as a Cable, since a Cable needs a discrete terminable port
-  on both ends and a tap isn't one.
 - 2 UPS Devices (UPS-A, UPS-B) and 2 Busway Devices (Busway-A, Busway-B),
   all assigned to Location "Server-Room-01" with no Rack (site equipment).
 - 2 Rack PDU Devices per rack (<rack>-left-PDU, <rack>-right-PDU), for all
   16 racks, assigned to that Rack.
-- 2 PowerPanel objects per rack (<rack>-TAP-OFF-left/right, native
-  dcim.PowerPanel, no DeviceType), in the rack's own Location, with
-  fed_from set to Busway-A (left) or Busway-B (right).
-- 1 PowerFeed per PowerPanel (<rack>-FEED-left/right): type primary,
-  supply ac, phase three-phase, 400V, 32A, 80% max utilization.
+- 16 PowerOutlets on Busway-A (<rack>-L, one per rack - matches the
+  existing "A feeds left" convention) and 16 on Busway-B (<rack>-R,
+  matching "B feeds right"), each Device-level (not from the shared
+  Busway DeviceType template, since the two Busways need different sets),
+  type iec-60309-3p-n-e-9h (matching the Rack PDU's own power port, not
+  the Busway's "Input" port's own type), power_port set to that Busway's
+  "Input" PowerPort.
 
-No Cables are created here - UPS->Busway and Feed->PDU cabling is a
-separate next step.
+Also tears down the old model if it's still there: the 32 PowerPanels,
+their 32 PowerFeeds (and the Cables terminated on them), and the
+"fed_from" CustomField definition itself.
+
+No Cables are created here - UPS->Busway and Outlet->PDU cabling is
+scripts/create_power_cables.py.
 
 Usage (from the repo root, with the venv active):
     python scripts/create_power_infrastructure.py
@@ -47,20 +61,25 @@ BUSWAY_DEVICE_TYPE_SLUG = "starline-track-busway-400a"
 PDU_DEVICE_TYPE_MODEL = "AP8886"
 RACK_NAMES = [f"{row}{n:02d}" for row in ("A", "B") for n in range(1, 9)]
 
+# Matches the Rack PDU's own power port type, not the Busway's "Input" port
+PDU_OUTLET_TYPE = "iec-60309-3p-n-e-9h"
+
 
 class Counters:
-    """Tallies how many objects were created, updated or left unchanged."""
+    """Tallies how many objects were created, updated, deleted or left unchanged."""
 
     def __init__(self) -> None:
         """Start every counter at zero."""
         self.created = 0
         self.updated = 0
+        self.deleted = 0
         self.unchanged = 0
 
     def report(self, label: str) -> None:
-        """Print the label and its created/updated/unchanged summary."""
+        """Print the label and its created/updated/deleted/unchanged summary."""
         print(
-            f"{label}: {self.created} created, {self.updated} updated, {self.unchanged} unchanged."
+            f"{label}: {self.created} created, {self.updated} updated, "
+            f"{self.deleted} deleted, {self.unchanged} unchanged."
         )
 
 
@@ -116,6 +135,36 @@ def update_if_changed(
         counters.unchanged += 1
 
 
+def teardown_old_tap_off_model(nb: pynetbox.api, counters: Counters) -> None:
+    """Delete whatever's left of the old PowerPanel/PowerFeed/fed_from
+    model: the Cables terminated on a PowerFeed, the PowerFeeds, the
+    PowerPanels, then the fed_from CustomField definition itself. A no-op
+    once all of it is already gone."""
+    feeds = list(nb.dcim.power_feeds.all())
+    cable_ids = [feed.cable.id for feed in feeds if feed.cable]
+    if cable_ids:
+        nb.dcim.cables.filter(id=cable_ids).delete()
+        counters.deleted += len(cable_ids)
+        print(f"  deleted {len(cable_ids)} old Feed<->PDU Cable(s)")
+
+    if feeds:
+        nb.dcim.power_feeds.filter(id=[feed.id for feed in feeds]).delete()
+        counters.deleted += len(feeds)
+        print(f"  deleted {len(feeds)} old PowerFeed(s)")
+
+    panels = list(nb.dcim.power_panels.all())
+    if panels:
+        nb.dcim.power_panels.filter(id=[panel.id for panel in panels]).delete()
+        counters.deleted += len(panels)
+        print(f"  deleted {len(panels)} old PowerPanel(s)")
+
+    field = nb.extras.custom_fields.get(name=FED_FROM_FIELD_NAME)
+    if field is not None:
+        field.delete()
+        counters.deleted += 1
+        print("  deleted custom field fed_from")
+
+
 def ensure_power_role(nb: pynetbox.api, counters: Counters) -> Record:
     """Get or create the "Power" DeviceRole."""
     fields = {"name": "Power", "color": "f44336"}
@@ -127,28 +176,6 @@ def ensure_power_role(nb: pynetbox.api, counters: Counters) -> Record:
     else:
         update_if_changed(role, fields, counters)
     return role
-
-
-def ensure_fed_from_custom_field(nb: pynetbox.api, counters: Counters) -> Record:
-    """Get or create the "fed_from" custom field on PowerPanel, pointing at Device."""
-    field = nb.extras.custom_fields.get(name=FED_FROM_FIELD_NAME)
-    if field is None:
-        field = nb.extras.custom_fields.create(
-            name=FED_FROM_FIELD_NAME,
-            label="Fed From",
-            type="object",
-            object_types=["dcim.powerpanel"],
-            related_object_type="dcim.device",
-            description=(
-                "Which Busway Device feeds this tap-off Power Panel - not a "
-                "Cable, since a busway tap isn't a discrete terminable port."
-            ),
-        )
-        counters.created += 1
-        print("  created custom field fed_from on PowerPanel")
-    else:
-        counters.unchanged += 1
-    return field
 
 
 def ensure_device(
@@ -185,77 +212,50 @@ def ensure_device(
     return device
 
 
-def ensure_power_panel(
+def busway_input_port(nb: pynetbox.api, busway: Record) -> Record:
+    """The Busway Device's own "Input" PowerPort - where power actually
+    arrives from its UPS, and what every one of its per-rack tap-off
+    PowerOutlets shares as their own power_port."""
+    port = nb.dcim.power_ports.get(device_id=busway.id, name="Input")
+    if port is None:
+        fail(f"{busway.name} has no power-port named 'Input'")
+    return port
+
+
+def ensure_busway_outlet(
     nb: pynetbox.api,
+    busway: Record,
     name: str,
-    site: Record,
-    location: Record,
-    fed_from: Record,
+    input_port: Record,
     counters: Counters,
 ) -> Record:
-    """Get or create a PowerPanel, with its fed_from custom field set."""
-    panel = nb.dcim.power_panels.get(name=name)
-    if panel is None:
-        panel = nb.dcim.power_panels.create(
-            name=name,
-            site=site.id,
-            location=location.id,
-            custom_fields={FED_FROM_FIELD_NAME: fed_from.id},
-        )
+    """Get or create a Device-level PowerOutlet directly on `busway` for one
+    rack's tap-off - not from the shared Busway DeviceType template, since
+    Busway-A and Busway-B each need their own different set of 16."""
+    fields: dict[str, Any] = {"type": PDU_OUTLET_TYPE, "power_port": input_port.id}
+    outlet = nb.dcim.power_outlets.get(device_id=busway.id, name=name)
+    if outlet is None:
+        outlet = nb.dcim.power_outlets.create(device=busway.id, name=name, **fields)
         counters.created += 1
-        print(f"  created PowerPanel {name}")
-        return panel
-
-    fields: dict[str, Any] = {"site": site.id, "location": location.id}
-    current_fed_from = (panel.custom_fields or {}).get(FED_FROM_FIELD_NAME) or {}
-    changed = {
-        key: value for key, value in fields.items() if current_value(panel, key) != value
-    }
-    if current_fed_from.get("id") != fed_from.id:
-        changed["custom_fields"] = {FED_FROM_FIELD_NAME: fed_from.id}
-    if changed:
-        panel.update(changed)
-        counters.updated += 1
+        print(f"  created PowerOutlet {busway.name}/{name}")
     else:
-        counters.unchanged += 1
-    return panel
-
-
-def ensure_power_feed(
-    nb: pynetbox.api, name: str, power_panel: Record, counters: Counters
-) -> Record:
-    """Get or create the single PowerFeed under `power_panel`."""
-    fields = {
-        "power_panel": power_panel.id,
-        "type": "primary",
-        "supply": "ac",
-        "phase": "three-phase",
-        "voltage": 400,
-        "amperage": 32,
-        "max_utilization": 80,
-    }
-    feed = nb.dcim.power_feeds.get(name=name)
-    if feed is None:
-        feed = nb.dcim.power_feeds.create(name=name, **fields)
-        counters.created += 1
-        print(f"  created PowerFeed {name}")
-    else:
-        update_if_changed(feed, fields, counters)
-    return feed
+        update_if_changed(outlet, fields, counters)
+    return outlet
 
 
 def main() -> None:
-    """Build the full A/B power chain, idempotently."""
+    """Build the full A/B power chain, idempotently, tearing down the old
+    PowerPanel/PowerFeed/fed_from model first if it's still there."""
     nb = connect()
+    teardown_counters = Counters()
     role_counters = Counters()
-    field_counters = Counters()
     device_counters = Counters()
-    panel_counters = Counters()
-    feed_counters = Counters()
+    outlet_counters = Counters()
 
     try:
+        teardown_old_tap_off_model(nb, teardown_counters)
+
         role = ensure_power_role(nb, role_counters)
-        ensure_fed_from_custom_field(nb, field_counters)
 
         server_room = nb.dcim.locations.get(name=SERVER_ROOM_LOCATION_NAME)
         if server_room is None:
@@ -280,6 +280,8 @@ def main() -> None:
         busway_b = ensure_device(
             nb, "Busway-B", busway_type, role, site, device_counters, location=server_room
         )
+        busway_a_input = busway_input_port(nb, busway_a)
+        busway_b_input = busway_input_port(nb, busway_b)
 
         for rack_name in RACK_NAMES:
             rack = nb.dcim.racks.get(name=rack_name)
@@ -293,33 +295,16 @@ def main() -> None:
                 nb, f"{rack_name}-right-PDU", pdu_type, role, site, device_counters, rack=rack
             )
 
-            left_panel = ensure_power_panel(
-                nb,
-                f"{rack_name}-TAP-OFF-left",
-                site,
-                rack.location,
-                busway_a,
-                panel_counters,
-            )
-            right_panel = ensure_power_panel(
-                nb,
-                f"{rack_name}-TAP-OFF-right",
-                site,
-                rack.location,
-                busway_b,
-                panel_counters,
-            )
-
-            ensure_power_feed(nb, f"{rack_name}-FEED-left", left_panel, feed_counters)
-            ensure_power_feed(nb, f"{rack_name}-FEED-right", right_panel, feed_counters)
+            # A feeds every rack's left PDU, B feeds every rack's right one
+            ensure_busway_outlet(nb, busway_a, f"{rack_name}-L", busway_a_input, outlet_counters)
+            ensure_busway_outlet(nb, busway_b, f"{rack_name}-R", busway_b_input, outlet_counters)
     except pynetbox.RequestError as exc:
         fail(f"NetBox API error: {exc}")
 
+    teardown_counters.report("Old tap-off model cleanup")
     role_counters.report("DeviceRole")
-    field_counters.report("CustomField")
     device_counters.report("Device")
-    panel_counters.report("PowerPanel")
-    feed_counters.report("PowerFeed")
+    outlet_counters.report("Busway PowerOutlet")
 
 
 if __name__ == "__main__":
