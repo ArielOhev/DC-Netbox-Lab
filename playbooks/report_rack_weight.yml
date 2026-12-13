@@ -61,9 +61,19 @@
         return_content: true
       register: device_types_resp
 
+    - name: Fetch every Location from NetBox (for each rack's full site/POD/row path)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/locations/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: locations_resp
+
     - name: Build the rack weight report
       ansible.builtin.set_fact:
-        report: "{{ racks_resp.json.results | rack_weight_report(devices_resp.json.results, device_types_resp.json.results) }}"
+        report: "{{ racks_resp.json.results | rack_weight_report(devices_resp.json.results, device_types_resp.json.results, locations_resp.json.results) }}"
 
     - name: Write the report CSV
       ansible.builtin.copy:

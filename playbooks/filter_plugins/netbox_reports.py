@@ -19,7 +19,39 @@ def _to_csv(header: list[str], rows: list[list]) -> str:
     return buffer.getvalue()
 
 
-def power_redundancy_report(devices: list[dict], power_ports: list[dict]) -> dict:
+def _location_ancestry(locations_by_id: dict[int, dict], location: dict | None) -> list[str]:
+    """Walk `location`'s parent chain up to the root, returning names
+    root-first (e.g. ["DC01", "Server-Room-01", "POD-1", "ROW-A"])."""
+    names = []
+    location_id = location["id"] if location else None
+    while location_id is not None:
+        found = locations_by_id.get(location_id)
+        if found is None:
+            break
+        names.append(found["name"])
+        parent = found.get("parent")
+        location_id = parent["id"] if parent else None
+    names.reverse()
+    return names
+
+
+def _full_location_path(
+    locations_by_id: dict[int, dict],
+    site: dict | None,
+    location: dict | None,
+    trailing_name: str | None = None,
+) -> str:
+    """Build "Site / ... / Row / Rack" for a Device or Rack: its Site, then
+    its Location's full ancestry, then `trailing_name` (a Device's rack, or
+    omitted for a Rack itself, which is already the ancestry's leaf)."""
+    parts = [(site or {}).get("name", "")]
+    parts.extend(_location_ancestry(locations_by_id, location))
+    if trailing_name:
+        parts.append(trailing_name)
+    return " / ".join(part for part in parts if part)
+
+
+def power_redundancy_report(devices: list[dict], power_ports: list[dict], locations: list[dict]) -> dict:
     """Flag Devices whose power ports aren't split evenly across the rack's
     left/right PDU, or that have only one power port at all (no redundancy).
     Only Devices with at least one power port are considered; a Device with
@@ -27,6 +59,7 @@ def power_redundancy_report(devices: list[dict], power_ports: list[dict]) -> dic
     The Power role itself (UPS/Busway/Rack PDU) is also out of scope - each
     side's PDU is deliberately single-fed from its own side's Power Feed,
     not split across two PDUs (see docs/design.md section 4)."""
+    locations_by_id = {location["id"]: location for location in locations}
     ports_by_device: dict[int, list[dict]] = {}
     for port in power_ports:
         ports_by_device.setdefault(port["device"]["id"], []).append(port)
@@ -62,10 +95,13 @@ def power_redundancy_report(devices: list[dict], power_ports: list[dict]) -> dic
 
         if issues:
             rack = device.get("rack") or {}
+            full_location_path = _full_location_path(
+                locations_by_id, device.get("site"), device.get("location"), rack.get("name")
+            )
             rows.append(
                 [
                     device["name"],
-                    rack.get("name", ""),
+                    full_location_path,
                     role.get("name", ""),
                     "; ".join(issues),
                     total,
@@ -75,15 +111,26 @@ def power_redundancy_report(devices: list[dict], power_ports: list[dict]) -> dic
             )
 
     rows.sort(key=lambda row: row[0])
-    header = ["Device", "Rack", "Role", "Issue", "Power Ports", "Left Count", "Right Count"]
+    header = [
+        "Device",
+        "Full Location Path",
+        "Role",
+        "Issue",
+        "Power Ports",
+        "Left Count",
+        "Right Count",
+    ]
     return {"csv": _to_csv(header, rows), "problem_count": len(rows)}
 
 
-def rack_weight_report(racks: list[dict], devices: list[dict], device_types: list[dict]) -> dict:
+def rack_weight_report(
+    racks: list[dict], devices: list[dict], device_types: list[dict], locations: list[dict]
+) -> dict:
     """Sum each rack's equipment weight (DeviceType.weight, not NetBox's own
     rack.weight which adds the rack's self-weight) against the rack's own
     max_weight (resolved from its RackType), and flag racks at/over 80% or
     with any Device whose DeviceType has no weight at all."""
+    locations_by_id = {location["id"]: location for location in locations}
     weight_by_type_id = {dt["id"]: dt.get("weight") for dt in device_types}
 
     devices_by_rack: dict[int, list[dict]] = {}
@@ -109,9 +156,12 @@ def rack_weight_report(racks: list[dict], devices: list[dict], device_types: lis
         over_threshold = percent is not None and percent >= 80
 
         if over_threshold or missing:
+            full_location_path = _full_location_path(
+                locations_by_id, rack.get("site"), rack.get("location"), rack["name"]
+            )
             rows.append(
                 [
-                    rack["name"],
+                    full_location_path,
                     round(total_weight, 2),
                     max_weight if max_weight is not None else "",
                     round(percent, 1) if percent is not None else "",
@@ -122,7 +172,7 @@ def rack_weight_report(racks: list[dict], devices: list[dict], device_types: lis
 
     rows.sort(key=lambda row: row[0])
     header = [
-        "Rack",
+        "Full Location Path",
         "Equipment Weight (kg)",
         "Max Weight (kg)",
         "Percent",
@@ -132,11 +182,12 @@ def rack_weight_report(racks: list[dict], devices: list[dict], device_types: lis
     return {"csv": _to_csv(header, rows), "problem_count": len(rows)}
 
 
-def data_quality_report(devices: list[dict], rules: dict) -> dict:
+def data_quality_report(devices: list[dict], rules: dict, locations: list[dict]) -> dict:
     """One row per active Device, OK/MISSING for each required field that
     applies to its DeviceRole (per `rules`, keyed by role slug), N/A for a
     field that role doesn't require. Fails if any required field anywhere
     is MISSING, even though every Device - passing or not - gets a row."""
+    locations_by_id = {location["id"]: location for location in locations}
     default_fields = (rules.get("default") or {}).get("requires", ["serial"])
     role_rules = rules.get("roles") or {}
 
@@ -151,11 +202,14 @@ def data_quality_report(devices: list[dict], rules: dict) -> dict:
     for device in devices:
         role = device.get("role") or {}
         required = role_rules.get(role.get("slug"), {}).get("requires", default_fields)
+        rack = device.get("rack") or {}
+        full_location_path = _full_location_path(
+            locations_by_id, device.get("site"), device.get("location"), rack.get("name")
+        )
 
         row = [
             device["name"],
-            (device.get("site") or {}).get("name", ""),
-            (device.get("rack") or {}).get("name", ""),
+            full_location_path,
             device.get("position") if device.get("position") is not None else "",
             role.get("name", ""),
         ]
@@ -170,7 +224,7 @@ def data_quality_report(devices: list[dict], rules: dict) -> dict:
         rows.append(row)
 
     rows.sort(key=lambda row: row[0])
-    header = ["Device", "Site", "Rack", "Position (U)", "Role"] + [
+    header = ["Device", "Full Location Path", "Position (U)", "Role"] + [
         field.replace("_", " ").title() for field in all_fields
     ]
     return {"csv": _to_csv(header, rows), "problem_count": problem_count}

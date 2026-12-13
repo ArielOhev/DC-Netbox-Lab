@@ -1,13 +1,13 @@
-Device,Rack,Role,Issue,Power Ports,Left Count,Right Count
-dc1-p1-a1-lcd01,A01,KVM Console,no redundancy (single power port),1,1,0
-dc1-p1-a2-lcd01,A02,KVM Console,no redundancy (single power port),1,1,0
-dc1-p1-a3-lcd01,A03,KVM Console,no redundancy (single power port),1,1,0
-dc1-p1-b01-lcd01,B01,KVM Console,no redundancy (single power port),1,1,0
-dc1-p1-b02-lcd01,B02,KVM Console,no redundancy (single power port),1,1,0
-dc1-p1-b03-lcd01,B03,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-a5-lcd01,A05,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-a6-lcd01,A06,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-a7-lcd01,A07,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-b05-lcd01,B05,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-b06-lcd01,B06,KVM Console,no redundancy (single power port),1,1,0
-dc1-p2-b07-lcd01,B07,KVM Console,no redundancy (single power port),1,1,0
+Device,Full Location Path,Role,Issue,Power Ports,Left Count,Right Count
+dc1-p1-a1-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-A / A01,KVM Console,no redundancy (single power port),1,1,0
+dc1-p1-a2-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-A / A02,KVM Console,no redundancy (single power port),1,1,0
+dc1-p1-a3-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-A / A03,KVM Console,no redundancy (single power port),1,1,0
+dc1-p1-b01-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-B / B01,KVM Console,no redundancy (single power port),1,1,0
+dc1-p1-b02-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-B / B02,KVM Console,no redundancy (single power port),1,1,0
+dc1-p1-b03-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-1 / ROW-B / B03,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-a5-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-A / A05,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-a6-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-A / A06,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-a7-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-A / A07,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-b05-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-B / B05,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-b06-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-B / B06,KVM Console,no redundancy (single power port),1,1,0
+dc1-p2-b07-lcd01,Tel Aviv / DC01 / Server-Room-01 / POD-2 / ROW-B / B07,KVM Console,no redundancy (single power port),1,1,0

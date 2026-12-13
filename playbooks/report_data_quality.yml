@@ -41,9 +41,19 @@
         return_content: true
       register: devices_resp
 
+    - name: Fetch every Location from NetBox (for each device's full site/POD/row path)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/locations/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: locations_resp
+
     - name: Build the data quality report
       ansible.builtin.set_fact:
-        report: "{{ devices_resp.json.results | data_quality_report(report_rules) }}"
+        report: "{{ devices_resp.json.results | data_quality_report(report_rules, locations_resp.json.results) }}"
 
     - name: Write the report CSV
       ansible.builtin.copy:

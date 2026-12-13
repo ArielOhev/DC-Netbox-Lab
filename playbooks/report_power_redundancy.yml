@@ -51,9 +51,19 @@
         return_content: true
       register: power_ports_resp
 
+    - name: Fetch every Location from NetBox (for each device's full site/POD/row path)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/locations/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: locations_resp
+
     - name: Build the power redundancy report
       ansible.builtin.set_fact:
-        report: "{{ devices_resp.json.results | power_redundancy_report(power_ports_resp.json.results) }}"
+        report: "{{ devices_resp.json.results | power_redundancy_report(power_ports_resp.json.results, locations_resp.json.results) }}"
 
     - name: Write the report CSV
       ansible.builtin.copy:
