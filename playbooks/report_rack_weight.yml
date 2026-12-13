@@ -1,0 +1,81 @@
+---
+# Stage 5: sum each rack's EQUIPMENT weight (every Device's DeviceType
+# weight - not NetBox's own rack.weight, which adds the rack's ~156-161kg
+# self-weight on top) against that rack's own max_weight (resolved from
+# its RackType - 1020kg for AR3350, 1701kg for the 4 AR3150s, read from
+# NetBox rather than assumed). Flags racks at/over 80% of max_weight, and
+# any rack holding a Device whose DeviceType has no weight at all (so that
+# rack's total is known-incomplete). Pulls data from the NetBox REST API
+# only - no device connections.
+#
+# Usage (from the repo root, with the venv active):
+#   ansible-playbook playbooks/report_rack_weight.yml
+- name: Report rack weight problems
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    env_file: "{{ playbook_dir }}/../.env"
+    netbox_url: "{{ lookup('ansible.builtin.ini', 'NETBOX_URL', file=env_file, type='properties') }}"
+    netbox_token: "{{ lookup('ansible.builtin.ini', 'NETBOX_TOKEN', file=env_file, type='properties') | regex_replace('^Bearer\\s+', '') }}"
+    netbox_validate_certs: "{{ lookup('ansible.builtin.ini', 'NETBOX_SSL_VERIFY', file=env_file, type='properties') | bool }}"
+    report_date: "{{ lookup('pipe', 'date +%Y-%m-%d') }}"
+    reports_dir: "{{ playbook_dir }}/../reports"
+    report_path: "{{ reports_dir }}/rack_weight_{{ report_date }}.csv"
+
+  tasks:
+    - name: Ensure the reports/ directory exists
+      ansible.builtin.file:
+        path: "{{ reports_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Fetch every rack from NetBox (max_weight is resolved from its RackType)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/racks/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: racks_resp
+
+    - name: Fetch active devices from NetBox
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/devices/?status=active&limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: devices_resp
+
+    - name: Fetch every DeviceType from NetBox (for its weight)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/device-types/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: device_types_resp
+
+    - name: Build the rack weight report
+      ansible.builtin.set_fact:
+        report: "{{ racks_resp.json.results | rack_weight_report(devices_resp.json.results, device_types_resp.json.results) }}"
+
+    - name: Write the report CSV
+      ansible.builtin.copy:
+        content: "{{ report.csv }}"
+        dest: "{{ report_path }}"
+        mode: "0644"
+
+    - name: Show a summary
+      ansible.builtin.debug:
+        msg: "{{ report.problem_count }} rack(s) flagged - see {{ report_path }}"
+
+    - name: Fail if any rack is over 80% of max weight or missing weight data
+      ansible.builtin.fail:
+        msg: "{{ report.problem_count }} rack(s) have a weight problem - see {{ report_path }}"
+      when: report.problem_count > 0

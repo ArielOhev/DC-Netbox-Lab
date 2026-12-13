@@ -1,0 +1,185 @@
+Device,Site,Rack,Position (U),Role,Serial,Oob Ip
+A01-left-PDU,Tel Aviv,A01,,Power,MISSING,MISSING
+A01-right-PDU,Tel Aviv,A01,,Power,MISSING,MISSING
+A02-left-PDU,Tel Aviv,A02,,Power,MISSING,MISSING
+A02-right-PDU,Tel Aviv,A02,,Power,MISSING,MISSING
+A03-left-PDU,Tel Aviv,A03,,Power,MISSING,MISSING
+A03-right-PDU,Tel Aviv,A03,,Power,MISSING,MISSING
+A04-left-PDU,Tel Aviv,A04,,Power,MISSING,MISSING
+A04-right-PDU,Tel Aviv,A04,,Power,MISSING,MISSING
+A05-left-PDU,Tel Aviv,A05,,Power,MISSING,MISSING
+A05-right-PDU,Tel Aviv,A05,,Power,MISSING,MISSING
+A06-left-PDU,Tel Aviv,A06,,Power,MISSING,MISSING
+A06-right-PDU,Tel Aviv,A06,,Power,MISSING,MISSING
+A07-left-PDU,Tel Aviv,A07,,Power,MISSING,MISSING
+A07-right-PDU,Tel Aviv,A07,,Power,MISSING,MISSING
+A08-left-PDU,Tel Aviv,A08,,Power,MISSING,MISSING
+A08-right-PDU,Tel Aviv,A08,,Power,MISSING,MISSING
+B01-left-PDU,Tel Aviv,B01,,Power,MISSING,MISSING
+B01-right-PDU,Tel Aviv,B01,,Power,MISSING,MISSING
+B02-left-PDU,Tel Aviv,B02,,Power,MISSING,MISSING
+B02-right-PDU,Tel Aviv,B02,,Power,MISSING,MISSING
+B03-left-PDU,Tel Aviv,B03,,Power,MISSING,MISSING
+B03-right-PDU,Tel Aviv,B03,,Power,MISSING,MISSING
+B04-left-PDU,Tel Aviv,B04,,Power,MISSING,MISSING
+B04-right-PDU,Tel Aviv,B04,,Power,MISSING,MISSING
+B05-left-PDU,Tel Aviv,B05,,Power,MISSING,MISSING
+B05-right-PDU,Tel Aviv,B05,,Power,MISSING,MISSING
+B06-left-PDU,Tel Aviv,B06,,Power,MISSING,MISSING
+B06-right-PDU,Tel Aviv,B06,,Power,MISSING,MISSING
+B07-left-PDU,Tel Aviv,B07,,Power,MISSING,MISSING
+B07-right-PDU,Tel Aviv,B07,,Power,MISSING,MISSING
+B08-left-PDU,Tel Aviv,B08,,Power,MISSING,MISSING
+B08-right-PDU,Tel Aviv,B08,,Power,MISSING,MISSING
+Busway-A,Tel Aviv,,,Power,MISSING,MISSING
+Busway-B,Tel Aviv,,,Power,MISSING,MISSING
+UPS-A,Tel Aviv,,,Power,MISSING,MISSING
+UPS-B,Tel Aviv,,,Power,MISSING,MISSING
+dc1-p1-a1-acc-sw01,Tel Aviv,A01,37.0,Access Switch,OK,OK
+dc1-p1-a1-kvm01,Tel Aviv,A01,21.0,KVM Switch,OK,MISSING
+dc1-p1-a1-lcd01,Tel Aviv,A01,21.0,KVM Console,OK,MISSING
+dc1-p1-a1-odf01,Tel Aviv,A01,39.0,ODF,OK,N/A
+dc1-p1-a1-pp01,Tel Aviv,A01,42.0,Patch Panel,OK,N/A
+dc1-p1-a1-ucs-bld01,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a1-ucs-bld02,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a1-ucs-bld03,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a1-ucs-bld04,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a1-ucs-chas01,Tel Aviv,A01,1.0,Blade Chassis,OK,N/A
+dc1-p1-a2-acc-sw01,Tel Aviv,A02,37.0,Access Switch,OK,OK
+dc1-p1-a2-dell-srv01,Tel Aviv,A02,4.0,Rack Server,OK,OK
+dc1-p1-a2-dell-srv02,Tel Aviv,A02,1.0,Rack Server,OK,OK
+dc1-p1-a2-kvm01,Tel Aviv,A02,21.0,KVM Switch,OK,MISSING
+dc1-p1-a2-lcd01,Tel Aviv,A02,21.0,KVM Console,OK,MISSING
+dc1-p1-a2-odf01,Tel Aviv,A02,39.0,ODF,OK,N/A
+dc1-p1-a2-pp01,Tel Aviv,A02,42.0,Patch Panel,OK,N/A
+dc1-p1-a2-ucs-bld01,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a2-ucs-bld02,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-a2-ucs-chas01,Tel Aviv,A02,7.0,Blade Chassis,OK,N/A
+dc1-p1-a3-acc-sw01,Tel Aviv,A03,37.0,Access Switch,OK,OK
+dc1-p1-a3-dell-srv01,Tel Aviv,A03,6.0,Rack Server,OK,OK
+dc1-p1-a3-dell-srv02,Tel Aviv,A03,1.0,Rack Server,OK,OK
+dc1-p1-a3-kvm01,Tel Aviv,A03,21.0,KVM Switch,OK,MISSING
+dc1-p1-a3-lcd01,Tel Aviv,A03,21.0,KVM Console,OK,MISSING
+dc1-p1-a3-odf01,Tel Aviv,A03,39.0,ODF,OK,N/A
+dc1-p1-a3-pp01,Tel Aviv,A03,42.0,Patch Panel,OK,N/A
+dc1-p1-a3-ucs-srv01,Tel Aviv,A03,7.0,Rack Server,OK,OK
+dc1-p1-a3-ucs-srv02,Tel Aviv,A03,4.0,Rack Server,OK,OK
+dc1-p1-a3-ucs-srv03,Tel Aviv,A03,3.0,Rack Server,OK,OK
+dc1-p1-a4-acc-sw01,Tel Aviv,A04,30.0,Access Switch,OK,OK
+dc1-p1-a4-core-sw01,Tel Aviv,A04,32.0,Core Switch,OK,OK
+dc1-p1-a4-core-sw02,Tel Aviv,A04,31.0,Core Switch,OK,OK
+dc1-p1-a4-odf01,Tel Aviv,A04,35.0,ODF,OK,N/A
+dc1-p1-a4-pp01-from-a1,Tel Aviv,A04,42.0,Patch Panel,OK,N/A
+dc1-p1-a4-pp02-from-a2,Tel Aviv,A04,41.0,Patch Panel,OK,N/A
+dc1-p1-a4-pp03-from-a3,Tel Aviv,A04,40.0,Patch Panel,OK,N/A
+dc1-p1-b01-acc-sw01,Tel Aviv,B01,37.0,Access Switch,OK,OK
+dc1-p1-b01-kvm01,Tel Aviv,B01,21.0,KVM Switch,OK,MISSING
+dc1-p1-b01-lcd01,Tel Aviv,B01,21.0,KVM Console,OK,MISSING
+dc1-p1-b01-odf01,Tel Aviv,B01,39.0,ODF,OK,N/A
+dc1-p1-b01-pp01,Tel Aviv,B01,42.0,Patch Panel,OK,N/A
+dc1-p1-b01-ucs-bld01,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b01-ucs-bld02,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b01-ucs-bld03,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b01-ucs-bld04,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b01-ucs-chas01,Tel Aviv,B01,2.0,Blade Chassis,OK,N/A
+dc1-p1-b02-acc-sw01,Tel Aviv,B02,37.0,Access Switch,OK,OK
+dc1-p1-b02-dell-srv01,Tel Aviv,B02,10.0,Rack Server,OK,OK
+dc1-p1-b02-dell-srv02,Tel Aviv,B02,7.0,Rack Server,OK,OK
+dc1-p1-b02-kvm01,Tel Aviv,B02,21.0,KVM Switch,OK,MISSING
+dc1-p1-b02-lcd01,Tel Aviv,B02,21.0,KVM Console,OK,MISSING
+dc1-p1-b02-odf01,Tel Aviv,B02,39.0,ODF,OK,N/A
+dc1-p1-b02-pp01,Tel Aviv,B02,42.0,Patch Panel,OK,N/A
+dc1-p1-b02-ucs-bld01,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b02-ucs-bld02,Tel Aviv,,,Blade,OK,MISSING
+dc1-p1-b02-ucs-chas01,Tel Aviv,B02,1.0,Blade Chassis,OK,N/A
+dc1-p1-b03-acc-sw01,Tel Aviv,B03,37.0,Access Switch,OK,OK
+dc1-p1-b03-dell-srv01,Tel Aviv,B03,7.0,Rack Server,OK,OK
+dc1-p1-b03-dell-srv02,Tel Aviv,B03,5.0,Rack Server,OK,OK
+dc1-p1-b03-kvm01,Tel Aviv,B03,21.0,KVM Switch,OK,MISSING
+dc1-p1-b03-lcd01,Tel Aviv,B03,21.0,KVM Console,OK,MISSING
+dc1-p1-b03-odf01,Tel Aviv,B03,39.0,ODF,OK,N/A
+dc1-p1-b03-pp01,Tel Aviv,B03,42.0,Patch Panel,OK,N/A
+dc1-p1-b03-ucs-srv01,Tel Aviv,B03,6.0,Rack Server,OK,OK
+dc1-p1-b03-ucs-srv02,Tel Aviv,B03,3.0,Rack Server,OK,OK
+dc1-p1-b03-ucs-srv03,Tel Aviv,B03,1.0,Rack Server,OK,OK
+dc1-p1-b04-acc-sw01,Tel Aviv,B04,30.0,Access Switch,OK,OK
+dc1-p1-b04-core-sw01,Tel Aviv,B04,32.0,Core Switch,OK,OK
+dc1-p1-b04-core-sw02,Tel Aviv,B04,31.0,Core Switch,OK,OK
+dc1-p1-b04-odf01,Tel Aviv,B04,35.0,ODF,OK,N/A
+dc1-p1-b04-pp01-from-b01,Tel Aviv,B04,42.0,Patch Panel,OK,N/A
+dc1-p1-b04-pp02-from-b02,Tel Aviv,B04,41.0,Patch Panel,OK,N/A
+dc1-p1-b04-pp03-from-b03,Tel Aviv,B04,40.0,Patch Panel,OK,N/A
+dc1-p2-a5-acc-sw01,Tel Aviv,A05,37.0,Access Switch,OK,OK
+dc1-p2-a5-dell-srv01,Tel Aviv,A05,5.0,Rack Server,OK,OK
+dc1-p2-a5-dell-srv02,Tel Aviv,A05,3.0,Rack Server,OK,OK
+dc1-p2-a5-kvm01,Tel Aviv,A05,21.0,KVM Switch,OK,MISSING
+dc1-p2-a5-lcd01,Tel Aviv,A05,21.0,KVM Console,OK,MISSING
+dc1-p2-a5-odf01,Tel Aviv,A05,39.0,ODF,OK,N/A
+dc1-p2-a5-pp01,Tel Aviv,A05,42.0,Patch Panel,OK,N/A
+dc1-p2-a5-ucs-srv01,Tel Aviv,A05,7.0,Rack Server,OK,OK
+dc1-p2-a5-ucs-srv02,Tel Aviv,A05,4.0,Rack Server,OK,OK
+dc1-p2-a5-ucs-srv03,Tel Aviv,A05,1.0,Rack Server,OK,OK
+dc1-p2-a6-acc-sw01,Tel Aviv,A06,37.0,Access Switch,OK,OK
+dc1-p2-a6-dell-srv01,Tel Aviv,A06,7.0,Rack Server,OK,OK
+dc1-p2-a6-dell-srv02,Tel Aviv,A06,4.0,Rack Server,OK,OK
+dc1-p2-a6-dell-srv03,Tel Aviv,A06,1.0,Rack Server,OK,OK
+dc1-p2-a6-kvm01,Tel Aviv,A06,21.0,KVM Switch,OK,MISSING
+dc1-p2-a6-lcd01,Tel Aviv,A06,21.0,KVM Console,OK,MISSING
+dc1-p2-a6-odf01,Tel Aviv,A06,39.0,ODF,OK,N/A
+dc1-p2-a6-pp01,Tel Aviv,A06,42.0,Patch Panel,OK,N/A
+dc1-p2-a6-ucs-srv01,Tel Aviv,A06,5.0,Rack Server,OK,OK
+dc1-p2-a6-ucs-srv02,Tel Aviv,A06,3.0,Rack Server,OK,OK
+dc1-p2-a7-acc-sw01,Tel Aviv,A07,37.0,Access Switch,OK,OK
+dc1-p2-a7-dell-srv01,Tel Aviv,A07,7.0,Rack Server,OK,OK
+dc1-p2-a7-dell-srv02,Tel Aviv,A07,4.0,Rack Server,OK,OK
+dc1-p2-a7-dell-srv03,Tel Aviv,A07,1.0,Rack Server,OK,OK
+dc1-p2-a7-kvm01,Tel Aviv,A07,21.0,KVM Switch,OK,MISSING
+dc1-p2-a7-lcd01,Tel Aviv,A07,21.0,KVM Console,OK,MISSING
+dc1-p2-a7-odf01,Tel Aviv,A07,39.0,ODF,OK,N/A
+dc1-p2-a7-pp01,Tel Aviv,A07,42.0,Patch Panel,OK,N/A
+dc1-p2-a7-ucs-srv01,Tel Aviv,A07,5.0,Rack Server,OK,OK
+dc1-p2-a7-ucs-srv02,Tel Aviv,A07,3.0,Rack Server,OK,OK
+dc1-p2-a8-acc-sw01,Tel Aviv,A08,30.0,Access Switch,OK,OK
+dc1-p2-a8-core-sw01,Tel Aviv,A08,33.0,Core Switch,OK,OK
+dc1-p2-a8-core-sw02,Tel Aviv,A08,31.0,Core Switch,OK,OK
+dc1-p2-a8-odf01,Tel Aviv,A08,35.0,ODF,OK,N/A
+dc1-p2-a8-pp01-from-a5,Tel Aviv,A08,42.0,Patch Panel,OK,N/A
+dc1-p2-a8-pp02-from-a6,Tel Aviv,A08,41.0,Patch Panel,OK,N/A
+dc1-p2-a8-pp03-from-a7,Tel Aviv,A08,40.0,Patch Panel,OK,N/A
+dc1-p2-b05-acc-sw01,Tel Aviv,B05,37.0,Access Switch,OK,OK
+dc1-p2-b05-dell-srv01,Tel Aviv,B05,8.0,Rack Server,OK,OK
+dc1-p2-b05-dell-srv02,Tel Aviv,B05,4.0,Rack Server,OK,OK
+dc1-p2-b05-dell-srv03,Tel Aviv,B05,1.0,Rack Server,OK,OK
+dc1-p2-b05-kvm01,Tel Aviv,B05,21.0,KVM Switch,OK,MISSING
+dc1-p2-b05-lcd01,Tel Aviv,B05,21.0,KVM Console,OK,MISSING
+dc1-p2-b05-odf01,Tel Aviv,B05,39.0,ODF,OK,N/A
+dc1-p2-b05-pp01,Tel Aviv,B05,42.0,Patch Panel,OK,N/A
+dc1-p2-b05-ucs-srv01,Tel Aviv,B05,6.0,Rack Server,OK,OK
+dc1-p2-b05-ucs-srv02,Tel Aviv,B05,3.0,Rack Server,OK,OK
+dc1-p2-b06-acc-sw01,Tel Aviv,B06,37.0,Access Switch,OK,OK
+dc1-p2-b06-dell-srv01,Tel Aviv,B06,6.0,Rack Server,OK,OK
+dc1-p2-b06-dell-srv02,Tel Aviv,B06,3.0,Rack Server,OK,OK
+dc1-p2-b06-kvm01,Tel Aviv,B06,21.0,KVM Switch,OK,MISSING
+dc1-p2-b06-lcd01,Tel Aviv,B06,21.0,KVM Console,OK,MISSING
+dc1-p2-b06-odf01,Tel Aviv,B06,39.0,ODF,OK,N/A
+dc1-p2-b06-pp01,Tel Aviv,B06,42.0,Patch Panel,OK,N/A
+dc1-p2-b06-ucs-srv01,Tel Aviv,B06,8.0,Rack Server,OK,OK
+dc1-p2-b06-ucs-srv02,Tel Aviv,B06,4.0,Rack Server,OK,OK
+dc1-p2-b06-ucs-srv03,Tel Aviv,B06,1.0,Rack Server,OK,OK
+dc1-p2-b07-acc-sw01,Tel Aviv,B07,37.0,Access Switch,OK,OK
+dc1-p2-b07-dell-srv01,Tel Aviv,B07,6.0,Rack Server,OK,OK
+dc1-p2-b07-dell-srv02,Tel Aviv,B07,4.0,Rack Server,OK,OK
+dc1-p2-b07-dell-srv03,Tel Aviv,B07,1.0,Rack Server,OK,OK
+dc1-p2-b07-kvm01,Tel Aviv,B07,21.0,KVM Switch,OK,MISSING
+dc1-p2-b07-lcd01,Tel Aviv,B07,21.0,KVM Console,OK,MISSING
+dc1-p2-b07-odf01,Tel Aviv,B07,39.0,ODF,OK,N/A
+dc1-p2-b07-pp01,Tel Aviv,B07,42.0,Patch Panel,OK,N/A
+dc1-p2-b07-ucs-srv01,Tel Aviv,B07,7.0,Rack Server,OK,OK
+dc1-p2-b07-ucs-srv02,Tel Aviv,B07,3.0,Rack Server,OK,OK
+dc1-p2-b08-acc-sw01,Tel Aviv,B08,30.0,Access Switch,OK,OK
+dc1-p2-b08-core-sw01,Tel Aviv,B08,33.0,Core Switch,OK,OK
+dc1-p2-b08-core-sw02,Tel Aviv,B08,31.0,Core Switch,OK,OK
+dc1-p2-b08-odf01,Tel Aviv,B08,35.0,ODF,OK,N/A
+dc1-p2-b08-pp01-from-b05,Tel Aviv,B08,42.0,Patch Panel,OK,N/A
+dc1-p2-b08-pp02-from-b06,Tel Aviv,B08,41.0,Patch Panel,OK,N/A
+dc1-p2-b08-pp03-from-b07,Tel Aviv,B08,40.0,Patch Panel,OK,N/A

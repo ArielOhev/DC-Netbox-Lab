@@ -102,11 +102,13 @@ DC-Netbox-Lab/
 ├── docker/            # netbox.sh + compose override for netbox-docker (pinned); Dockerfile-Plugins builds in Diode + Topology View
 ├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
 ├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
-├── playbooks/         # Ansible playbooks: IPAM, onboarding, audit reports
+├── playbooks/         # Ansible playbooks: NetBox API checks, audit reports (+ filter_plugins/)
 ├── inventory/         # Ansible nb_inventory configuration
+├── reports/           # Report CSV output (git-ignored) - see docs/examples/ for samples
 ├── discovery/         # Diode reconciliation helpers (see docs/design.md)
 ├── docs/
 │   ├── design.md      # DC1 design reference
+│   ├── examples/      # Committed sample report CSVs (reports/ itself is git-ignored)
 │   └── images/        # Screenshots and diagrams
 ├── .env.example       # Environment variable template (no real secrets)
 ├── requirements.txt   # Python dependencies
@@ -125,7 +127,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [x] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
 - [x] **Stage 4 — Power & cabling:** full UPS→Busway→Panel→Feed→PDU→device power chain, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and panel; all 4 scripts idempotent.
-- [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.
+- [x] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/location/rack/role/manufacturer/tag (no live devices - Stage 6 does that), plus 3 REST-API-only audit reports (power redundancy, rack weight, data quality). *Check:* `ansible-inventory --graph` shows NetBox groups and real `ansible_host` values; all 3 reports run with correct pass/fail behavior.
 - [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
 

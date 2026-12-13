@@ -217,12 +217,27 @@ The full power chain: `UPS-A/B` → `Busway-A/B` (real cables) → `<rack>-TAP-O
 Network uplinks from every Access Switch to both Cores, and VLAN segmentation, are **out of scope** for this lab (Ariel's call — no VLAN is used; see [section 4](#4-power-chain)). Primary IPs for switches were already set in Stage 3.
 
 ### Stage 5 — Ansible inventory & reports
-`nb_inventory` grouped by site, role and location, a playbook that gathers facts from the live switches, and an audit report.
-- [ ] `ansible-inventory --graph` shows the groups from NetBox
-- [ ] The report lists name, rack, U position, serial number and IP for each switch
+`DC1`'s Devices are a model: none of their `10.10.x.x` management IPs exist on the real network, so Stage 5 does **not** connect to anything. It's NetBox as a dynamic Ansible inventory, plus three audit reports built entirely from NetBox's own REST API - gathering facts over SSH from a live device is Stage 6, against `Switch_Test` once Diode has found it.
+
+- **`inventory/netbox.yml`** (`netbox.netbox.nb_inventory`): `api_endpoint`/`token` come from the `NETBOX_API`/`NETBOX_TOKEN` environment variables (`source scripts/load_env.sh` first, which reads them from `.env` and strips a leading `Bearer `); `validate_certs` comes from `NETBOX_SSL_VERIFY`. `oob_ip_as_primary_ip: true` is required - every Device's management address here is its `oob_ip` (set by `scripts/assign_management_ips.py`), not `primary_ip4/6`, so without it `ansible_host` would stay empty. Only `status: active` Devices are included; grouped by site, location, rack, device role, manufacturer and tag. `ansible.cfg` at the repo root points plain `ansible-inventory`/`ansible-playbook` at it.
+- **Three report playbooks** (`playbooks/report_*.yml`, all `connection: local`, `gather_facts: false`, pulling only from the NetBox REST API): each writes a dated CSV to the git-ignored `reports/` directory and fails (non-zero exit) if it finds a problem, so a clean run is visually obvious. One real, undated example of each is committed under `docs/examples/`.
+  - **`report_power_redundancy.yml`** - every active Device with power ports, checked against the rack's left/right PDU split (read straight off each power port's cable, via NetBox's `link_peers`, not guessed from naming). A single power port is a WARNING ("no redundancy"); multiple ports split unevenly between the two PDUs is flagged too. The Power role itself (UPS/Busway/Rack PDU) is out of scope - each side's PDU is deliberately single-fed from its own side's Power Feed, not split across two PDUs. Lists problems only.
+  - **`report_rack_weight.yml`** - each rack's equipment weight (sum of `DeviceType.weight` - not NetBox's own `rack.weight`, which adds the rack's ~156-161kg self-weight) against that rack's own `max_weight` (1020kg for the 12 AR3350 racks, 1701kg for the 4 AR3150s - resolved per-rack from NetBox, not assumed equal). Flags a rack at/over 80% of max_weight, or holding any Device whose DeviceType has no weight at all. Lists problems only.
+  - **`report_data_quality.yml`** - one row per active Device: OK/MISSING for every NetBox field its DeviceRole requires, N/A for one it doesn't. Required fields are rules in `data/report_rules.yml`, keyed by DeviceRole slug: every role needs `serial`; roles with a real management interface (switches, servers, KVM gear, the Power role) also need `oob_ip`; Patch Panels and ODFs (passive, no NIC) only need `serial`. Includes every active Device, not just failing ones, so it shows the full picture at a glance - but still fails if any required field anywhere is missing. (In this lab's current data, that's genuinely the case: `scripts/assign_management_ips.py` only ever set `oob_ip` for Access/Core Switches and Rack Servers, so KVM gear, blades and the Power role's UPS/Busway/PDUs show real `oob_ip` gaps - this report surfaces that, rather than papering over it.)
+
+How to run (from the repo root, with the venv active):
+```bash
+source scripts/load_env.sh              # exports NETBOX_API/NETBOX_TOKEN/NETBOX_SSL_VERIFY from .env
+ansible-inventory --graph               # shows the NetBox groups and ansible_host values
+ansible-playbook playbooks/report_power_redundancy.yml
+ansible-playbook playbooks/report_rack_weight.yml
+ansible-playbook playbooks/report_data_quality.yml
+```
+- [x] `ansible-inventory --graph` shows the groups from NetBox
+- [x] All 3 report playbooks run against the real NetBox, with correct pass/fail behavior
 
 ### Stage 6 — Discovery with NetBox Diode
-Diode server + Orb agent (Network Discovery on `.80`–`.99`, Device Discovery with the `ios` driver on the known switches), reconciled into `DC1`.
+Diode server + Orb agent (Network Discovery on `.80`–`.99`, Device Discovery with the `ios` driver on the known switches), reconciled into `DC1`. This is where Ansible's `nb_inventory` gathers real facts over SSH, from `Switch_Test` (once Diode has found and documented it) - the first and only Stage 5+ playbook that connects to a device.
 - [ ] Diode's Network Discovery detects `Switch_Test` (`192.168.1.99`) is alive and not in NetBox
 - [ ] Device Discovery with the `ios` driver logs into `Switch_Test` over SSH and pulls real facts (hostname, serial) into NetBox automatically
 - [ ] A re-scan after reconciling reports 0 gaps in `.80`–`.99`

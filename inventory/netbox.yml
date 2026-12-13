@@ -1,0 +1,24 @@
+---
+# Stage 5: NetBox as a dynamic Ansible inventory.
+#
+# api_endpoint and token are read straight from the environment
+# (NETBOX_API / NETBOX_TOKEN) by the plugin itself - source scripts/load_env.sh
+# first so they (and NETBOX_SSL_VERIFY, below) are set:
+#   source scripts/load_env.sh
+#   ansible-inventory --graph
+#
+# oob_ip_as_primary_ip is required here: every Device's management address
+# in this lab is its oob_ip (set by scripts/assign_management_ips.py), not
+# primary_ip4/6 - without this, ansible_host would stay empty for everyone.
+plugin: netbox.netbox.nb_inventory
+validate_certs: "{{ lookup('env', 'NETBOX_SSL_VERIFY') | default('false', true) | bool }}"
+oob_ip_as_primary_ip: true
+device_query_filters:
+  - "status=active"
+group_by:
+  - sites
+  - location
+  - racks
+  - device_roles
+  - manufacturers
+  - tags

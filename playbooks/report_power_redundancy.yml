@@ -1,0 +1,71 @@
+---
+# Stage 5: flag active Devices whose power ports aren't redundant - a
+# single power port (no second cord), or multiple ports split unevenly
+# between the rack's left/right PDU. Pulls data from the NetBox REST API
+# only - no device connections. PDU side is read straight off each power
+# port's `link_peers` (the PDU Device the cable actually lands on), not
+# guessed from naming.
+#
+# Usage (from the repo root, with the venv active):
+#   source scripts/load_env.sh   # not strictly needed here, but harmless
+#   ansible-playbook playbooks/report_power_redundancy.yml
+- name: Report power redundancy problems
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    env_file: "{{ playbook_dir }}/../.env"
+    netbox_url: "{{ lookup('ansible.builtin.ini', 'NETBOX_URL', file=env_file, type='properties') }}"
+    # NetBox's "Copy" button copies "Bearer nbt_...": accept the token with or without it
+    netbox_token: "{{ lookup('ansible.builtin.ini', 'NETBOX_TOKEN', file=env_file, type='properties') | regex_replace('^Bearer\\s+', '') }}"
+    netbox_validate_certs: "{{ lookup('ansible.builtin.ini', 'NETBOX_SSL_VERIFY', file=env_file, type='properties') | bool }}"
+    report_date: "{{ lookup('pipe', 'date +%Y-%m-%d') }}"
+    reports_dir: "{{ playbook_dir }}/../reports"
+    report_path: "{{ reports_dir }}/power_redundancy_{{ report_date }}.csv"
+
+  tasks:
+    - name: Ensure the reports/ directory exists
+      ansible.builtin.file:
+        path: "{{ reports_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Fetch active devices from NetBox
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/devices/?status=active&limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: devices_resp
+
+    - name: Fetch every power port from NetBox (with its cable's far-end peer)
+      ansible.builtin.uri:
+        url: "{{ netbox_url }}/api/dcim/power-ports/?limit=0"
+        headers:
+          Authorization: "Bearer {{ netbox_token }}"
+          Accept: application/json
+        validate_certs: "{{ netbox_validate_certs }}"
+        return_content: true
+      register: power_ports_resp
+
+    - name: Build the power redundancy report
+      ansible.builtin.set_fact:
+        report: "{{ devices_resp.json.results | power_redundancy_report(power_ports_resp.json.results) }}"
+
+    - name: Write the report CSV
+      ansible.builtin.copy:
+        content: "{{ report.csv }}"
+        dest: "{{ report_path }}"
+        mode: "0644"
+
+    - name: Show a summary
+      ansible.builtin.debug:
+        msg: "{{ report.problem_count }} device(s) flagged - see {{ report_path }}"
+
+    - name: Fail if any device has a power redundancy problem
+      ansible.builtin.fail:
+        msg: "{{ report.problem_count }} device(s) have a power redundancy problem - see {{ report_path }}"
+      when: report.problem_count > 0

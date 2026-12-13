@@ -1,0 +1,40 @@
+---
+# Stage 5: required NetBox fields per DeviceRole slug, read by
+# playbooks/report_data_quality.yml. "default" applies to any role slug
+# not listed under "roles" below.
+#
+# Rules for this lab:
+# - Every active piece of equipment needs a serial number.
+# - Equipment with a real management interface (switches, servers, the
+#   Power role's UPS/Busway/Rack PDU, the KVM gear) also needs its oob_ip
+#   set - that's the field scripts/assign_management_ips.py writes to, not
+#   primary_ip4/6.
+# - Patch Panels and ODFs are passive (no NIC) and are only required to
+#   have a serial.
+#
+# To extend: add a new role slug's own `requires:` list, or change
+# "default" if the common case changes.
+default:
+  requires: [serial]
+
+roles:
+  access-switch:
+    requires: [serial, oob_ip]
+  core-switch:
+    requires: [serial, oob_ip]
+  rack-server:
+    requires: [serial, oob_ip]
+  blade:
+    requires: [serial, oob_ip]
+  blade-chassis:
+    requires: [serial]
+  kvm-console:
+    requires: [serial, oob_ip]
+  kvm-switch:
+    requires: [serial, oob_ip]
+  power:
+    requires: [serial, oob_ip]
+  patch-panel:
+    requires: [serial]
+  odf:
+    requires: [serial]
