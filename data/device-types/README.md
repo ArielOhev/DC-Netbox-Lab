@@ -9,15 +9,20 @@ every manufacturer).
 Layout mirrors the upstream repo so any file here can be dropped back into a
 full checkout of it unchanged:
 - `device-types/<Manufacturer>/<Model>.yaml` — device type definitions (PDUs,
-  switches, servers)
+  switches, servers, blade chassis, blade servers)
+- `module-types/<Manufacturer>/<Model>.yaml` — module type definitions
+  (swappable parts that live in a device's module bays: PSUs, IO modules,
+  fan units, line cards)
 - `rack-types/<Manufacturer>/<Model>.yaml` — rack enclosure definitions
 - `elevation-images/<Manufacturer>/<model>.front/rear.*` — matching elevation
-  images, where upstream has one
+  images for device types, where upstream has one (ModuleType has no image
+  field in NetBox, so module-types never get one)
 
 Models included: APC AR3150/AR3350 racks and AP8886 rack PDU; Cisco UCS
-C220/C240 (all generations), Catalyst WS-C2960XR, Catalyst C9500, Nexus 9000
-(N9K); Dell PowerEdge R660/R660xs/R760/R760xd2/R760xs.
+C220/C240 (all generations), UCS 5108 blade chassis with UCS B200 M5/M6 blade
+servers (plus its UCSB-PSU and UCS-IOM module types), Catalyst WS-C2960XR,
+Catalyst C9500, Nexus 9000 (N9K); Dell PowerEdge R660/R660xs/R760/R760xd2/R760xs.
 
 These are reference data only as of Stage 2 — nothing here is imported into
-NetBox yet. Stage 3 adds the script that creates DeviceTypes/RackTypes from
-these files and assigns them to devices and racks.
+NetBox yet. Stage 3 adds the script that creates DeviceTypes/ModuleTypes/
+RackTypes from these files and assigns them to devices and racks.

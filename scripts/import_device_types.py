@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Stage 3: import every vendored DeviceType YAML, with its components.
+"""Stage 3: import every vendored DeviceType and ModuleType YAML, with their
+components.
 
-Reads every YAML file under data/device-types/device-types/ (a hand-picked
-subset of netbox-community/devicetype-library) and creates the matching
-Manufacturer, DeviceType, and component templates (console ports, power
-ports, power outlets, interfaces, module bays) in NetBox. This brings in
-every vendored model - it does not create any actual Device.
+Reads every YAML file under data/device-types/device-types/ and
+data/device-types/module-types/ (a hand-picked subset of
+netbox-community/devicetype-library) and creates the matching Manufacturer,
+DeviceType/ModuleType, and component templates (console ports, power ports,
+power outlets, interfaces, module bays, device bays) in NetBox. This brings
+in every vendored model - it does not create any actual Device or Module.
 
 Usage (from the repo root, with the venv active):
     python scripts/import_device_types.py
@@ -25,13 +27,24 @@ from pynetbox.core.response import Record
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEVICE_TYPES_DIR = REPO_ROOT / "data" / "device-types" / "device-types"
+MODULE_TYPES_DIR = REPO_ROOT / "data" / "device-types" / "module-types"
 
 # Top-level DeviceType fields read straight from the YAML, if present.
 DEVICE_TYPE_FIELDS = (
     "part_number",
     "u_height",
     "is_full_depth",
+    "subdevice_role",
     "airflow",
+    "weight",
+    "weight_unit",
+    "comments",
+    "description",
+)
+
+# Top-level ModuleType fields read straight from the YAML, if present.
+MODULE_TYPE_FIELDS = (
+    "part_number",
     "weight",
     "weight_unit",
     "comments",
@@ -40,6 +53,9 @@ DEVICE_TYPE_FIELDS = (
 
 # Each vendored YAML's component list -> (pynetbox endpoint, fields to copy as-is).
 # power-outlets also gets its power_port resolved by name (handled separately).
+# device-bays and module-bays only ever appear on DeviceType YAMLs (a chassis
+# holding child blades and/or swappable IO/PSU modules); ModuleType YAMLs only
+# use the component keys above those two.
 COMPONENT_ENDPOINTS = {
     "console-ports": ("console_port_templates", ("name", "type")),
     "power-ports": (
@@ -49,6 +65,7 @@ COMPONENT_ENDPOINTS = {
     "power-outlets": ("power_outlet_templates", ("name", "type", "feed_leg")),
     "interfaces": ("interface_templates", ("name", "type", "mgmt_only")),
     "module-bays": ("module_bay_templates", ("name", "label", "position")),
+    "device-bays": ("device_bay_templates", ("name", "label")),
 }
 
 
@@ -155,11 +172,19 @@ def ensure_device_type(
 
 
 def ensure_component(
-    endpoint: Any, device_type: Record, fields: dict[str, Any], counters: Counters
+    endpoint: Any,
+    owner_kind: str,
+    owner: Record,
+    fields: dict[str, Any],
+    counters: Counters,
 ) -> Record:
-    """Get or create one component template on `device_type`."""
-    component = endpoint.get(device_type_id=device_type.id, name=fields["name"])
-    payload = {**fields, "device_type": device_type.id}
+    """Get or create one component template on `owner` (a DeviceType or ModuleType).
+
+    `owner_kind` is "device_type" or "module_type" - it names both the filter
+    used to look the component up and the field used to link it on create.
+    """
+    component = endpoint.get(**{f"{owner_kind}_id": owner.id}, name=fields["name"])
+    payload = {**fields, owner_kind: owner.id}
     if component is None:
         component = endpoint.create(**payload)
         counters.created += 1
@@ -169,9 +194,13 @@ def ensure_component(
 
 
 def sync_components(
-    nb: pynetbox.api, device_type: Record, spec: dict[str, Any], counters: Counters
+    nb: pynetbox.api,
+    owner_kind: str,
+    owner: Record,
+    spec: dict[str, Any],
+    counters: Counters,
 ) -> None:
-    """Create/reconcile every component template this device type's YAML lists."""
+    """Create/reconcile every component template `owner`'s YAML spec lists."""
     power_ports: dict[str, Record] = {}
 
     for key, (endpoint_name, fields_to_copy) in COMPONENT_ENDPOINTS.items():
@@ -182,23 +211,51 @@ def sync_components(
                 power_port = power_ports.get(item["power_port"])
                 if power_port is None:
                     fail(
-                        f"{spec['slug']}: power-outlet {item['name']!r} references "
-                        f"unknown power-port {item['power_port']!r}"
+                        f"{spec.get('slug', spec['model'])}: power-outlet "
+                        f"{item['name']!r} references unknown power-port "
+                        f"{item['power_port']!r}"
                     )
                 fields["power_port"] = power_port.id
-            component = ensure_component(endpoint, device_type, fields, counters)
+            component = ensure_component(endpoint, owner_kind, owner, fields, counters)
             if key == "power-ports":
                 power_ports[component.name] = component
 
 
+def ensure_module_type(
+    nb: pynetbox.api, spec: dict[str, Any], manufacturer: Record, counters: Counters
+) -> Record:
+    """Get or create the ModuleType described by `spec`, under `manufacturer`.
+
+    Unlike DeviceType, ModuleType has no slug - it's looked up by manufacturer
+    and model instead.
+    """
+    fields = {key: spec[key] for key in MODULE_TYPE_FIELDS if key in spec}
+    if "comments" in fields:
+        fields["comments"] = fields["comments"].rstrip("\n")
+    fields["model"] = spec["model"]
+    fields["manufacturer"] = manufacturer.id
+
+    module_type = nb.dcim.module_types.get(
+        manufacturer_id=manufacturer.id, model=spec["model"]
+    )
+    if module_type is None:
+        module_type = nb.dcim.module_types.create(**fields)
+        counters.created += 1
+        print(f"  created ModuleType {spec['manufacturer']} {spec['model']}")
+    else:
+        update_if_changed(module_type, fields, counters)
+    return module_type
+
+
 def main() -> None:
-    """Import every vendored device-type YAML, with its components."""
+    """Import every vendored device-type and module-type YAML, with components."""
     if not DEVICE_TYPES_DIR.exists():
         fail(f"{DEVICE_TYPES_DIR} not found.")
 
     nb = connect()
     manufacturer_counters = Counters()
     device_type_counters = Counters()
+    module_type_counters = Counters()
     component_counters = Counters()
 
     try:
@@ -210,12 +267,26 @@ def main() -> None:
             device_type = ensure_device_type(
                 nb, spec, manufacturer, device_type_counters
             )
-            sync_components(nb, device_type, spec, component_counters)
+            sync_components(nb, "device_type", device_type, spec, component_counters)
+
+        if MODULE_TYPES_DIR.exists():
+            for yaml_path in sorted(MODULE_TYPES_DIR.glob("*/*.y*ml")):
+                spec = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+                manufacturer = ensure_manufacturer(
+                    nb, spec["manufacturer"], manufacturer_counters
+                )
+                module_type = ensure_module_type(
+                    nb, spec, manufacturer, module_type_counters
+                )
+                sync_components(
+                    nb, "module_type", module_type, spec, component_counters
+                )
     except pynetbox.RequestError as exc:
         fail(f"NetBox API error: {exc}")
 
     manufacturer_counters.report("Manufacturer")
     device_type_counters.report("DeviceType")
+    module_type_counters.report("ModuleType")
     component_counters.report("Component")
 
 
