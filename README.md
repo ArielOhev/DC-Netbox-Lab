@@ -7,6 +7,8 @@
 >
 > 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IP plan, stages and gates).
 
+**Status as of this commit:** Stages 0–5 are built and verified against the real NetBox on `dc-lab-srv` — environment, hierarchy, all 16 rack elevations, the full A/B power chain (UPS → Busway → tap-off outlet → PDU → device), and a dynamic Ansible inventory with 3 audit reports. Stage 6 (live discovery with NetBox Diode against `Switch_Test`) is next. See [Known gaps](#known-gaps) for what's intentionally left open.
+
 ---
 
 ## Why this lab
@@ -125,8 +127,8 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [x] **Stage 0 — Environment & repo:** reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, set EVE-NG to `.81`, create this repo. *Check:* `dc-lab-srv` pings `192.168.1.1` and `192.168.1.99`.
 - [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
 - [x] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
-- [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
-- [x] **Stage 4 — Power & cabling:** full UPS→Busway→Panel→Feed→PDU→device power chain, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and panel; all 4 scripts idempotent.
+- [x] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
+- [x] **Stage 4 — Power & cabling:** full UPS→Busway→tap-off PowerOutlet→PDU→device power chain, every hop a real Cable, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and from there its feeding Busway's tap-off outlet; all 4 scripts idempotent.
 - [x] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/location/rack/role/manufacturer/tag (no live devices - Stage 6 does that), plus 3 REST-API-only audit reports (power redundancy, rack weight, data quality). *Check:* `ansible-inventory --graph` shows NetBox groups and real `ansible_host` values; all 3 reports run with correct pass/fail behavior.
 - [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
@@ -184,6 +186,18 @@ ansible-galaxy collection install -r requirements.yml
 python scripts/check_netbox.py             # Python (pynetbox) reaches the API
 ansible-playbook playbooks/check_netbox.yml  # Ansible reaches the API
 ```
+
+---
+
+## Known gaps
+
+Left open on purpose, not blocking any stage:
+
+- MAC addresses and management IPs for Blades, Blade Chassis and KVM Console/Switch are not assigned yet (deferred by choice, to be handled separately).
+- Two DeviceTypes (`UCSB-5108-AC2`, `UCSB-B200-M5`) are still missing a final weight value.
+- One orphaned duplicate DeviceType ("STAR400 2U High Density ODF", 0 Devices) needs a manual delete in the NetBox UI.
+- A handful of DeviceTypes are still missing or have mismatched catalog images (APC AP5719, Cisco UCS C240-M4S front, Cisco WS-C2960XR rear, Cisco UCSB-B200-M5 rear).
+- VLANs and network segmentation are out of scope for this lab entirely.
 
 ---
 

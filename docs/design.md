@@ -186,24 +186,31 @@ Each stage closes only when its gate check passes on the lab server.
 
 ### Stage 0 — Environment & repo
 Reserve `192.168.1.80`–`.99` on the router, install `dc-lab-srv` (bridged, `.80`) with Docker and git, give EVE-NG the fixed address `.81`, and create this repository.
-- [ ] `ping 192.168.1.1` and `ping 192.168.1.99` work from `dc-lab-srv`
-- [ ] `docker compose version` and `git --version` work
-- [ ] The repository exists with the folder structure and README
+- [x] `ping 192.168.1.1` and `ping 192.168.1.99` work from `dc-lab-srv`
+- [x] `docker compose version` and `git --version` work
+- [x] The repository exists with the folder structure and README
 
 ### Stage 1 — NetBox & API
 NetBox in Docker, API token v2, Python environment and the Ansible collection.
-- [ ] NetBox UI is up at `http://192.168.1.80:8000`
-- [ ] A Python check script prints the NetBox version using the token from `.env`
-- [ ] An Ansible check playbook connects to NetBox
+- [x] NetBox UI is up at `http://192.168.1.80:8000`
+- [x] A Python check script prints the NetBox version using the token from `.env`
+- [x] An Ansible check playbook connects to NetBox
 
 ### Stage 2 — Hierarchy & racks
 Region, Site (`Tel Aviv`), Location (`DC01`, `Server-Room-01`, PODs, rows) and 16 racks, from YAML via Python.
-- [ ] The NetBox tree matches the hierarchy diagram in [section 2](#2-location-hierarchy)
-- [ ] A second run reports `0 created, 0 updated`
+- [x] The NetBox tree matches the hierarchy diagram in [section 2](#2-location-hierarchy)
+- [x] A second run reports `0 created, 0 updated`
 
 ### Stage 3 — Devices
 Manufacturers, device types from the NetBox Device Type Library, roles, ToRs, Cores and servers at exact U positions.
-- [ ] All 16 rack elevations are populated, front and rear
+- [x] All 16 rack elevations are populated, front and rear
+
+Known gaps, left open on purpose (don't block later stages):
+- MAC addresses and management IPs for Blades, Blade Chassis and KVM Console/Switch are not assigned yet — deferred by Ariel's choice, to be handled separately.
+- Two DeviceTypes (`UCSB-5108-AC2`, `UCSB-B200-M5`) are still missing a final weight value.
+- One orphaned duplicate DeviceType ("STAR400 2U High Density ODF", 0 Devices) needs a manual delete in the NetBox UI — the live model is the correctly-named "STAR 2U High Density ODF".
+- A handful of DeviceTypes are still missing or have mismatched catalog images (APC AP5719, Cisco UCS C240-M4S front, Cisco WS-C2960XR rear, Cisco UCSB-B200-M5 rear).
+- VLANs and network segmentation are out of scope for this lab entirely (Ariel's call — see [section 4](#4-power-chain)).
 
 ### Stage 4 — Power & cabling
 The full power chain: `UPS-A/B` → `Busway-A/B` → each rack's `<rack>-L`/`<rack>-R` tap-off PowerOutlet on the feeding Busway → `<rack>-left/right-PDU` → every powered device (Access Switch, Core Switch, Rack Server, Blade Chassis, KVM Switch, KVM Console — real cables to each device's actual power port(s)), every hop a real Cable. Both sides are Active-Active (no primary/redundant split — see [section 4](#4-power-chain)).

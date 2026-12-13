@@ -23,6 +23,8 @@ C220/C240 (all generations), UCS 5108 blade chassis with UCS B200 M5/M6 blade
 servers (plus its UCSB-PSU and UCS-IOM module types), Catalyst WS-C2960XR,
 Catalyst C9500, Nexus 9000 (N9K); Dell PowerEdge R660/R660xs/R760/R760xd2/R760xs.
 
-These are reference data only as of Stage 2 — nothing here is imported into
-NetBox yet. Stage 3 adds the script that creates DeviceTypes/ModuleTypes/
-RackTypes from these files and assigns them to devices and racks.
+`scripts/import_device_types.py` (Stage 3) loads every DeviceType/ModuleType/
+RackType here into NetBox, idempotently. All 16 racks in `DC1` use these
+RackTypes, and every Device created by `scripts/create_devices.py` across
+both rows uses one of these DeviceTypes — see the Stage 3 gate in
+[docs/design.md](../../docs/design.md#7-stages-and-gates) for what's verified.
