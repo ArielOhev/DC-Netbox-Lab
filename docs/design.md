@@ -209,11 +209,12 @@ Region, Site (`Tel Aviv`), Location (`DC01`, `Server-Room-01`, PODs, rows) and 1
 Manufacturers, device types from the NetBox Device Type Library, roles, ToRs, Cores and servers at exact U positions.
 - [ ] All 16 rack elevations are populated, front and rear
 
-### Stage 4 — Power, cabling & IPAM
-The full power chain, uplinks from every ToR to both Cores, VLAN 197, prefix `192.168.1.0/24` with IP range `192.168.1.80`–`.99` for the lab, and primary IPs for the switches. The `fed_from` custom field and the TIA-942 cabling-area tags (MDA/EDA) are added here.
-- [ ] Power trace from a ToR's PSU1 reaches its rack's `-TAP-OFF-left` panel, and from PSU2 reaches its `-TAP-OFF-right` panel
-- [ ] Every ToR has two uplink cables, one to each Core
-- [ ] Every switch running in EVE-NG has a primary IP in NetBox
+### Stage 4 — Power & cabling
+The full power chain: `UPS-A/B` → `Busway-A/B` (real cables) → `<rack>-TAP-OFF-left/right` Power Panels (via the `fed_from` custom field, not a cable) → `<rack>-FEED-left/right` Power Feeds (real cables to each rack's PDU) → `<rack>-left/right-PDU` → every powered device (Access Switch, Core Switch, Rack Server, Blade Chassis, KVM Switch, KVM Console — real cables to each device's actual power port(s)). Both sides are Active-Active (no primary/redundant split — see [section 4](#4-power-chain)).
+- [x] Power trace from a device's power port reaches its rack's `-left-PDU`/`-right-PDU`, and from there (via the Feed) to its `-TAP-OFF-left`/`-right` panel
+- [x] A second run of every Stage 4 script (`create_power_infrastructure.py`, `create_power_cables.py`, `sync_device_components.py`, `create_server_power_cables.py`) reports 0 created/updated
+
+Network uplinks from every Access Switch to both Cores, and VLAN segmentation, are **out of scope** for this lab (Ariel's call — no VLAN is used; see [section 4](#4-power-chain)). Primary IPs for switches were already set in Stage 3.
 
 ### Stage 5 — Ansible inventory & reports
 `nb_inventory` grouped by site, role and location, a playbook that gathers facts from the live switches, and an audit report.
