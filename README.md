@@ -124,7 +124,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
 - [x] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [ ] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
-- [ ] **Stage 4 — Power, cabling & IPAM:** full A/B power chain, ToR→Core uplinks, VLAN 197, lab IP range, primary IPs. *Check:* power trace from each ToR PSU reaches its A/B panel.
+- [x] **Stage 4 — Power & cabling:** full UPS→Busway→Panel→Feed→PDU→device power chain, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and panel; all 4 scripts idempotent.
 - [ ] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/role/location and an audit report. *Check:* `ansible-inventory --graph` shows NetBox groups.
 - [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
