@@ -1,0 +1,10 @@
+---
+manufacturer: Fibernet
+model: STAR 4U High Density ODF
+slug: fibernet-fstar-4u
+part_number: FSTAR-4U
+u_height: 4
+is_full_depth: true
+weight: 13.5
+weight_unit: kg
+comments: High-density modular optical distribution frame (ODF), 12 trays / up to 48 modules. Up to 288 duplex connections (576 fibers), 192 MTP ports (2304 fibers) or 288 MTP ports (3456 fibers). Passive, 0W power draw. Packed weight (net weight not specified by vendor).
