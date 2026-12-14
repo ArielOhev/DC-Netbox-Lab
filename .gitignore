@@ -27,6 +27,7 @@ reports/
 # Docker local data
 docker/netbox-docker/
 docker/diode-server/
+docker/net3d/
 docker/backups/
 docker/volumes/
 

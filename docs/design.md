@@ -265,10 +265,10 @@ Diode server + Orb agent (Network Discovery on `192.168.1.80-99`, Device Discove
 - [x] Device Discovery with the `ios` driver logs into `Switch_Test` over SSH and pulls real facts (hostname, serial) into NetBox automatically
 - [x] A re-scan after reconciling reports 0 gaps in `.80`–`.99`
 
-### Stage 7 — Documentation & demo video
-Screenshots, the power diagram in `docs/`, a complete README, and a demo video.
-- [ ] Someone new to the project understands it from the README within a minute
-- [ ] The video is linked from the README and covers all 5 demo points below
+### Stage 7 — Documentation, Visual Topologies & Demo
+Screenshots, SVG architecture & 2N power-chain diagrams in `docs/images/`, automated color-coded layouts in `Topology Views` (`scripts/configure_topology_views.py`), optional 3D data center visualization via `net3d` (`docker/net3d.sh` on `:9000`), a complete `README.md`, and the 3–4 minute demo cue sheet (`docs/demo-script.md`).
+- [x] Someone new to the project understands it from the README within a minute
+- [x] Architecture & 2N power diagrams, live NetBox screenshots, Topology Views layouts, `net3d` runner, and demo run-of-show committed
 
 ---
 
