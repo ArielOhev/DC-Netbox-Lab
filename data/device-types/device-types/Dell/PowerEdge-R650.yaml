@@ -10,6 +10,15 @@ subdevice_role: parent
 comments: |
   [Specsheet](https://i.dell.com/sites/csdocuments/Product_Docs/en/poweredge-r650-spec-sheet.pdf)
   [Technical Guide](https://i.dell.com/sites/csdocuments/product_docs/en/poweredge-r650-technical-guide.pdf)
+power-ports:
+  - name: PSU1
+    type: iec-60320-c14
+    maximum_draw: 550
+    allocated_draw: 550
+  - name: PSU2
+    type: iec-60320-c14
+    maximum_draw: 550
+    allocated_draw: 550
 console-ports:
   - name: Optional Rear Serial
     type: de-9

@@ -11,7 +11,10 @@ automatically - this script catches them up, in two independent passes:
    passes of fixing their front/rear port modeling.
 2. Power ports (PSU1/PSU2) on Access Switch, Core Switch, Rack Server,
    Blade Chassis, KVM Switch and KVM Console Devices, after PR #29 added
-   their vendored DeviceTypes' missing power-port templates.
+   their vendored DeviceTypes' missing power-port templates. Also
+   reconciles an *existing* PowerPort's type/maximum_draw/allocated_draw
+   against its DeviceType's template, since NetBox never pushes a later
+   template edit onto Devices created before it.
 
 Every other role is left untouched by either pass.
 
@@ -23,11 +26,12 @@ For each in-scope Device:
   the template's RearPortTemplate reference to the real RearPort just
   created/found on this Device (pass 1 only).
 - Gets its DeviceType's PowerPortTemplates, and get-or-creates a matching
-  PowerPort (same name/type/maximum_draw/allocated_draw) on the Device
-  (pass 2 only).
+  PowerPort (same name/type/maximum_draw/allocated_draw) on the Device -
+  or, if one already exists by that name, updates whichever of those
+  fields drifted from the template (pass 2 only).
 
-Idempotent: an existing component (by name) is left untouched and counted
-unchanged.
+Idempotent: an existing component already matching its template is left
+untouched and counted unchanged.
 
 Usage (from the repo root, with the venv active):
     python scripts/sync_device_components.py
@@ -57,16 +61,20 @@ POWER_PORT_ROLE_SLUGS = (
 
 
 class Counters:
-    """Tallies how many objects were created or left unchanged."""
+    """Tallies how many objects were created, updated or left unchanged."""
 
     def __init__(self) -> None:
         """Start every counter at zero."""
         self.created = 0
+        self.updated = 0
         self.unchanged = 0
 
     def report(self, label: str) -> None:
-        """Print the label and its created/unchanged summary."""
-        print(f"{label}: {self.created} created, {self.unchanged} unchanged.")
+        """Print the label and its created/updated/unchanged summary."""
+        print(
+            f"{label}: {self.created} created, {self.updated} updated, "
+            f"{self.unchanged} unchanged."
+        )
 
 
 def fail(message: str) -> None:
@@ -94,6 +102,25 @@ def connect() -> pynetbox.api:
     nb = pynetbox.api(url, token=token)
     nb.http_session.verify = verify
     return nb
+
+
+def current_value(record: Record, key: str) -> Any:
+    """Return `record`'s value for `key`, resolving a related object or choice
+    field to the plain value we compare against."""
+    value = getattr(record, key)
+    if isinstance(value, Record):
+        return value.id if hasattr(value, "id") else value.value
+    return value
+
+
+def update_if_changed(record: Record, fields: dict[str, Any], counters: Counters) -> None:
+    """Update a record's fields that drifted from `fields`, else count it unchanged."""
+    changed = {key: value for key, value in fields.items() if current_value(record, key) != value}
+    if changed:
+        record.update(changed)
+        counters.updated += 1
+    else:
+        counters.unchanged += 1
 
 
 def sync_rear_ports(
@@ -172,24 +199,23 @@ def sync_power_ports(
     nb: pynetbox.api, device: Record, device_type_id: int, counters: Counters
 ) -> None:
     """Get or create every PowerPort on `device` from its DeviceType's
-    PowerPortTemplates."""
+    PowerPortTemplates, reconciling an existing one's type/maximum_draw/
+    allocated_draw against the template if they've drifted."""
     templates = nb.dcim.power_port_templates.filter(device_type_id=device_type_id)
 
     for template in templates:
+        fields: dict[str, Any] = {
+            "type": template.type.value if template.type else None,
+            "maximum_draw": template.maximum_draw,
+            "allocated_draw": template.allocated_draw,
+        }
         power_port = nb.dcim.power_ports.get(device_id=device.id, name=template.name)
-        if power_port is not None:
-            counters.unchanged += 1
-            continue
-
-        nb.dcim.power_ports.create(
-            device=device.id,
-            name=template.name,
-            type=template.type.value if template.type else None,
-            maximum_draw=template.maximum_draw,
-            allocated_draw=template.allocated_draw,
-        )
-        counters.created += 1
-        print(f"  created PowerPort {device.name}/{template.name}")
+        if power_port is None:
+            nb.dcim.power_ports.create(device=device.id, name=template.name, **fields)
+            counters.created += 1
+            print(f"  created PowerPort {device.name}/{template.name}")
+        else:
+            update_if_changed(power_port, fields, counters)
 
 
 def devices_for_roles(nb: pynetbox.api, role_slugs: tuple[str, ...]) -> list[Record]:
