@@ -12,8 +12,12 @@ comments: IP Lite feature set
 power-ports:
   - name: PSU1
     type: iec-60320-c14
+    maximum_draw: 320
+    allocated_draw: 320
   - name: PSU2
     type: iec-60320-c14
+    maximum_draw: 320
+    allocated_draw: 320
 interfaces:
   - name: FastEthernet0
     type: 100base-tx

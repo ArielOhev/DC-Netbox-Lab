@@ -22,10 +22,12 @@ interfaces:
 power-ports:
   - name: PSU1
     type: iec-60320-c14
-    maximum_draw: 26
+    maximum_draw: 13
+    allocated_draw: 13
   - name: PSU2
     type: iec-60320-c14
-    maximum_draw: 26
+    maximum_draw: 13
+    allocated_draw: 13
 console-ports:
   - name: Serial
     type: rj-45

@@ -13,8 +13,12 @@ comments: |
 power-ports:
   - name: PSU1
     type: iec-60320-c14
+    maximum_draw: 700
+    allocated_draw: 700
   - name: PSU2
     type: iec-60320-c14
+    maximum_draw: 700
+    allocated_draw: 700
 console-ports:
   - name: Rear Serial
     type: de-9
