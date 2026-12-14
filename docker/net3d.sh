@@ -249,6 +249,40 @@ if site_level_tsx.exists():
         site_level_tsx.write_text(stext, encoding="utf-8")
         patched += 1
 
+# 10. Recognize our lab's PDUs in the Power overlay: net3d's own isPdu()/
+#     pduSide() only match DeviceRole "pdu" and a trailing "-A"/"-B" (its own
+#     showcase data). Our lab uses the shared "Power" role (also UPS/Busway)
+#     and names PDUs "<rack>-left-PDU"/"<rack>-right-PDU" (left=A, right=B,
+#     per docs/design.md section 4) - OR in that pattern rather than
+#     replacing the original checks, so net3d's own demo data still works.
+power_overlay_ts = web / "lib" / "powerOverlay.ts"
+if power_overlay_ts.exists():
+    ptext = power_overlay_ts.read_text(encoding="utf-8")
+    if "-left-pdu" not in ptext.lower():
+        ptext = ptext.replace(
+            "export function isPdu(d: SiteDevice): boolean {\n  return d.roleName.toLowerCase() === 'pdu'\n}",
+            "export function isPdu(d: SiteDevice): boolean {\n"
+            "  return d.roleName.toLowerCase() === 'pdu' || /-(left|right)-pdu$/i.test(d.name)\n"
+            "}",
+            1,
+        )
+        ptext = ptext.replace(
+            "export function pduSide(name: string): FeedSide | null {\n"
+            "  const m = /-([ab])$/i.exec(name)\n"
+            "  return m ? (m[1]!.toUpperCase() as FeedSide) : null\n"
+            "}",
+            "export function pduSide(name: string): FeedSide | null {\n"
+            "  const m = /-([ab])$/i.exec(name)\n"
+            "  if (m) return m[1]!.toUpperCase() as FeedSide\n"
+            "  if (/-left-pdu$/i.test(name)) return 'A'\n"
+            "  if (/-right-pdu$/i.test(name)) return 'B'\n"
+            "  return null\n"
+            "}",
+            1,
+        )
+        power_overlay_ts.write_text(ptext, encoding="utf-8")
+        patched += 1
+
 print(f"   Applied Israel map, DC01/POD hierarchy & LAN HTTP patches across {patched} file(s).")
 PY
 }
