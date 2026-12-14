@@ -258,18 +258,7 @@ Intentional scope boundaries, not bugs:
 
 ---
 
-## 9. Demo Video (3-4 minutes)
-
-1. The `DC1` structure in NetBox: site, rooms, PODs and racks.
-2. Running the Python script that builds `DC1` from scratch, then a second run showing 0 changes.
-3. A rack elevation, and a power trace from a ToR all the way up to its building switchboard.
-4. An Ansible playbook producing an audit report from NetBox.
-5. Powering on `Switch_Test` in EVE-NG, Diode's Network Discovery flagging it as unknown, and Device Discovery pulling it into NetBox automatically with real facts.
-6. The Topology View plugin showing the DC1 power chain as one continuous path, and the ToR/Core cabling.
-
----
-
-## 10. Plugins
+## 9. Plugins
 
 | Plugin | Added? | Why |
 | :--- | :--- | :--- |
