@@ -123,6 +123,9 @@ if maparcs_ts.exists():
         patched += 1
 
 # 5. Fetch full NetBox Location hierarchy (DC01 / Server-Room-01 / POD-1 / ROW-A) instead of leaf-only ROW-A
+#    Two queries (siteRacksQuery and sitePowerQuery) each have their own
+#    "location { name }" selection - replace every occurrence, not just the
+#    first, or the second query's stays unpatched for one extra install run.
 gql_ts = srv / "graphql-dialect.ts"
 if gql_ts.exists():
     gtext = gql_ts.read_text(encoding="utf-8")
@@ -131,7 +134,6 @@ if gql_ts.exists():
             gtext.replace(
                 "location { name }",
                 "location { name parent { name parent { name parent { name } } } }",
-                1,
             ),
             encoding="utf-8",
         )
@@ -283,21 +285,135 @@ if power_overlay_ts.exists():
         power_overlay_ts.write_text(ptext, encoding="utf-8")
         patched += 1
 
-# 11. Widen the Power Legend panel and give its "feed spec" row an explicit
-#     gap: that row's value (e.g. "400V three-phase · 630A") is long enough
-#     to nearly fill the panel's old 230px width, so space-between left
-#     the label and value touching with no visible gap.
+# 11. Widen the Power Legend panel and fix its "feed spec" row's spacing.
+#     That row's value (e.g. "400V three-phase · 630A") is long enough to
+#     nearly fill the panel's old 230px width, so the inherited row style's
+#     justifyContent: 'space-between' left the label and value touching
+#     with no visible gap. Overriding only `gap` wasn't enough - with
+#     space-between still active, widening the panel just pushed the value
+#     flush to the right edge. Override justifyContent to 'flex-start' too,
+#     so label and value sit together on the left with a small fixed gap.
+#     Handles both a fresh clone (pre-patch text) and an existing clone
+#     left in that intermediate gap-only state by an earlier, incomplete
+#     version of this patch.
 power_legend_tsx = web / "components" / "PowerLegend.tsx"
 if power_legend_tsx.exists():
     ltext = power_legend_tsx.read_text(encoding="utf-8")
-    if "width: 230," in ltext and "<span>feed spec</span>" in ltext:
-        ltext = ltext.replace("width: 230,", "width: 260,", 1)
-        ltext = ltext.replace(
+    feed_spec_new = (
+        "<div style={{ ...row, color: theme.text.primary, justifyContent: 'flex-start', gap: 8 }}>\n"
+        "          <span>feed spec</span>"
+    )
+    if feed_spec_new not in ltext:
+        if "width: 230," in ltext:
+            ltext = ltext.replace("width: 230,", "width: 260,", 1)
+        for old in (
             "<div style={{ ...row, color: theme.text.primary }}>\n          <span>feed spec</span>",
             "<div style={{ ...row, color: theme.text.primary, gap: 8 }}>\n          <span>feed spec</span>",
-            1,
-        )
+        ):
+            if old in ltext:
+                ltext = ltext.replace(old, feed_spec_new, 1)
+                break
         power_legend_tsx.write_text(ltext, encoding="utf-8")
+        patched += 1
+
+# 12. Feed real per-device power draw into the Power overlay's "load" row
+#     and A/B balance bar: our lab has no power_draw_w custom field, only
+#     each device's real PowerPort allocated_draw/maximum_draw, which the
+#     siteRacksQuery GraphQL query never selected, so specs.powerDrawW was
+#     always 0 and the "load" row/bar never appeared.
+if gql_ts.exists():
+    gtext2 = gql_ts.read_text(encoding="utf-8")
+    old_devices_block = """    devices {
+      id
+      name
+      position
+      face
+      status
+      serial
+      asset_tag
+      description
+      platform { name }
+      primary_ip4 { address }
+      oob_ip { address }
+      role { name color }
+      device_type { u_height model is_full_depth manufacturer { name } custom_fields }
+    }"""
+    new_devices_block = """    devices {
+      id
+      name
+      position
+      face
+      status
+      serial
+      asset_tag
+      description
+      platform { name }
+      primary_ip4 { address }
+      oob_ip { address }
+      role { name color }
+      device_type { u_height model is_full_depth manufacturer { name } custom_fields }
+      powerports { maximum_draw allocated_draw }
+    }"""
+    if old_devices_block in gtext2 and "powerports { maximum_draw allocated_draw }" not in gtext2:
+        gql_ts.write_text(gtext2.replace(old_devices_block, new_devices_block, 1), encoding="utf-8")
+        patched += 1
+
+if nb_ts.exists():
+    ntext2 = nb_ts.read_text(encoding="utf-8")
+    old_rack_device_type = """    device_type: {
+      u_height: string | number
+      model: string
+      is_full_depth: boolean
+      manufacturer: { name: string } | null
+      custom_fields?: Record<string, unknown> | null
+    }
+  }[]"""
+    new_rack_device_type = """    device_type: {
+      u_height: string | number
+      model: string
+      is_full_depth: boolean
+      manufacturer: { name: string } | null
+      custom_fields?: Record<string, unknown> | null
+    }
+    powerports?: { maximum_draw: number | null; allocated_draw: number | null }[]
+  }[]"""
+    old_specs_line = "      specs: parseSpecs(d.device_type.custom_fields),"
+    new_specs_line = (
+        "      specs: mergePowerDraw(parseSpecs(d.device_type.custom_fields), d.powerports),"
+    )
+    old_parse_specs_end = """  const power = num(cf.power_draw_w)
+  if (power !== undefined) specs.powerDrawW = power
+  return Object.keys(specs).length ? specs : undefined
+}"""
+    new_parse_specs_end = """  const power = num(cf.power_draw_w)
+  if (power !== undefined) specs.powerDrawW = power
+  return Object.keys(specs).length ? specs : undefined
+}
+
+/** OR real PowerPort draw (sum of allocated_draw ?? maximum_draw ?? 0, in watts)
+ * onto `specs.powerDrawW` whenever it's positive, alongside the custom-field
+ * path above - our lab's devices have no power_draw_w custom field, only real
+ * PowerPort templates/instances. */
+function mergePowerDraw(
+  specs: DeviceSpecs | undefined,
+  powerPorts: { maximum_draw: number | null; allocated_draw: number | null }[] | undefined,
+): DeviceSpecs | undefined {
+  const portSum = (powerPorts ?? []).reduce(
+    (sum, p) => sum + (p.allocated_draw ?? p.maximum_draw ?? 0),
+    0,
+  )
+  if (portSum <= 0) return specs
+  return { ...specs, powerDrawW: portSum }
+}"""
+    if (
+        old_rack_device_type in ntext2
+        and old_specs_line in ntext2
+        and "function mergePowerDraw" not in ntext2
+    ):
+        ntext2 = ntext2.replace(old_rack_device_type, new_rack_device_type, 1)
+        ntext2 = ntext2.replace(old_specs_line, new_specs_line, 1)
+        ntext2 = ntext2.replace(old_parse_specs_end, new_parse_specs_end, 1)
+        nb_ts.write_text(ntext2, encoding="utf-8")
         patched += 1
 
 print(f"   Applied Israel map, DC01/POD hierarchy & LAN HTTP patches across {patched} file(s).")
