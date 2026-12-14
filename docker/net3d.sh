@@ -44,11 +44,13 @@ read_env_var() {
   grep -E "^${key}=" "${REPO_ROOT}/.env" | cut -d= -f2- | tr -d '"'"'"'' || true
 }
 
-patch_netbox_v2_token_support() {
-  # Upstream net3d hardcodes `Authorization: Token ${token}` (NetBox v1 header).
-  # NetBox 4.7 API tokens v2 (`nbt_...`) require `Authorization: Bearer ${token}`.
-  # Patch netbox.ts + connection-check.ts in the local git-ignored clone so the
-  # existing NETBOX_TOKEN in .env works out of the box without a second token.
+patch_net3d_for_lab() {
+  # 1. Upstream net3d hardcodes `Authorization: Token ${token}` (NetBox v1 header).
+  #    NetBox 4.7 API tokens v2 (`nbt_...`) require `Authorization: Bearer ${token}`.
+  # 2. Upstream net3d enables @fastify/helmet's default `upgrade-insecure-requests`
+  #    CSP directive, which works on http://localhost but forces Chrome on a plain
+  #    HTTP LAN IP (http://192.168.1.80:9000) to rewrite /assets/*.js to https://,
+  #    causing a blank white screen. Disable upgradeInsecureRequests + HSTS for LAN HTTP.
   python3 - "${NET3D_DIR}" << 'PY'
 import pathlib
 import sys
@@ -65,7 +67,30 @@ for fname in ("netbox.ts", "connection-check.ts"):
     if "`Token ${token}`" in text:
         path.write_text(text.replace("`Token ${token}`", expr), encoding="utf-8")
         patched += 1
-print(f"   Patched NetBox v4.7 Bearer token v2 support in {patched} file(s).")
+
+app_ts = root / "app.ts"
+if app_ts.exists():
+    app_text = app_ts.read_text(encoding="utf-8")
+    changed = False
+    if "upgradeInsecureRequests: null" not in app_text and "defaultSrc: [\"'self'\"]," in app_text:
+        app_text = app_text.replace(
+            "defaultSrc: [\"'self'\"],",
+            "defaultSrc: [\"'self'\"],\n        upgradeInsecureRequests: null,",
+            1,
+        )
+        changed = True
+    if "strictTransportSecurity: false" not in app_text and "crossOriginEmbedderPolicy: false," in app_text:
+        app_text = app_text.replace(
+            "crossOriginEmbedderPolicy: false,",
+            "crossOriginEmbedderPolicy: false,\n    crossOriginOpenerPolicy: false,\n    originAgentCluster: false,\n    strictTransportSecurity: false,",
+            1,
+        )
+        changed = True
+    if changed:
+        app_ts.write_text(app_text, encoding="utf-8")
+        patched += 1
+
+print(f"   Applied NetBox v4.7 Bearer auth + LAN HTTP CSP fixes across {patched} file(s).")
 PY
 }
 
@@ -146,7 +171,7 @@ install() {
   fi
 
   echo ">> Enabling NetBox v4.7 API Token v2 (Bearer nbt_...) support"
-  patch_netbox_v2_token_support
+  patch_net3d_for_lab
 
   echo ">> Writing ${NET3D_DIR}/.env from repo .env (port ${NET3D_PORT})"
   sync_net3d_env
@@ -160,7 +185,7 @@ install() {
 up() {
   need_install
   sync_net3d_env
-  patch_netbox_v2_token_support
+  patch_net3d_for_lab
   geocode_tel_aviv_site
   echo ">> Building and starting net3d on port ${NET3D_PORT} (first build takes ~1-2 min)"
   compose up -d --build
