@@ -11,11 +11,12 @@ PLUGINS = [
 
 PLUGINS_CONFIG = {
     "netbox_topology_views": {
-        # Folder (under NetBox's static files) holding uploaded background
-        # images for the topology map, e.g. a floor plan.
-        "static_image_directory": "img/",
-        # Let a user drag devices around on the map and keep their position.
+        # Built-in static folder inside the plugin holding its 48 SVG icons
+        # (ups.svg, pdu.svg, power-panel.svg, power-units.svg, server.svg, etc.).
+        "static_image_directory": "netbox_topology_views/img",
+        # Let a user (or scripts/configure_topology_views.py) save node positions.
         "allow_coordinates_saving": True,
+        "always_save_coordinates": True,
     },
     "netbox_diode_plugin": {
         # Where the Diode server (its own Compose stack, see docker/diode.sh)
