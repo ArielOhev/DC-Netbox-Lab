@@ -81,8 +81,8 @@ A Rack's number is sequential across the whole site, not reset per POD: row A ge
 | Row (Location) | `ROW-<A/B>`, a child Location of its POD | `ROW-A` |
 | Rack | `A0<n>` / `B0<n>`, sequential site-wide | `A01`, `A05` |
 | Rack PDU | `<rack>-<left/right>-PDU` | `A01-left-PDU` |
-| Building main switchboard (Power Panel) | `MSB-<A/B>` | `MSB-A` |
-| Building feed (Power Feed) | `PF-MSB-<A/B>-to-UPS-<A/B>` | `PF-MSB-A-to-UPS-A` |
+| Building main switchboard (Power Panel) | `Power-<A/B>` | `Power-A` |
+| Building feed (Power Feed) | `Power-To-UPS-<A/B>` | `Power-To-UPS-A` |
 | UPS | `UPS-<A/B>` | `UPS-A` |
 | Busway | `BUSWAY-<A/B>` | `BUSWAY-A` |
 | Busway tap-off (PowerOutlet) | `<rack>-<L/R>` | `A01-L` |
@@ -91,20 +91,20 @@ A Rack's number is sequential across the whole site, not reset per POD: row A ge
 
 ## 4. Power chain
 
-Two fully separate sides, A and B, from the building's main switchboard to the device power supply. Each side starts at its own building-level main switchboard (`MSB-A`/`MSB-B`, a Power Panel at Location `DC01`), whose Power Feed is cabled into that side's UPS. From the UPS down, everything is inside `Server-Room-01` (there is no separate electrical room — the UPS and busway live in the server room, as in many small/edge facilities). Every step is an object in NetBox, so a device can be traced all the way up to the building switchboard.
+Two fully separate sides, A and B, from the building's main switchboard to the device power supply. Each side starts at its own building-level main switchboard (`Power-A`/`Power-B`, a Power Panel at Location `DC01`), whose Power Feed is cabled into that side's UPS. From the UPS down, everything is inside `Server-Room-01` (there is no separate electrical room — the UPS and busway live in the server room, as in many small/edge facilities). Every step is an object in NetBox, so a device can be traced all the way up to the building switchboard.
 
 This follows how a real track busway (e.g. Starline) distributes power: the busway itself is a continuous device, and each rack gets its own **tap-off box** clipped onto it — a small box with its own breaker, feeding exactly one rack PDU. A tap-off box IS a discrete, cable-terminable connector: it's modeled as a **PowerOutlet directly on the Busway Device** (one per rack per side, 16 each), not as a separate Device or Panel object, so the Busway → PDU link is a real Cable like every other hop in the chain.
 
 ```mermaid
 graph LR
-    MSBA[MSB-A panel] --> PFA[PF-MSB-A-to-UPS-A feed]
+    PNLA[Power-A panel] --> PFA[Power-To-UPS-A feed]
     PFA --> UPSA[UPS-A]
     UPSA --> BWA[BUSWAY-A]
     BWA --> OA[A01-L outlet]
     OA --> PDUA[A01-left-PDU]
     PDUA --> PSU1[ToR in A01, PSU1]
 
-    MSBB[MSB-B panel] --> PFB[PF-MSB-B-to-UPS-B feed]
+    PNLB[Power-B panel] --> PFB[Power-To-UPS-B feed]
     PFB --> UPSB[UPS-B]
     UPSB --> BWB[BUSWAY-B]
     BWB --> OB[A01-R outlet]
@@ -112,11 +112,12 @@ graph LR
     PDUB --> PSU2[ToR in A01, PSU2]
 ```
 
-The A side (`MSB-A`/`UPS-A`/`BUSWAY-A`) always feeds each rack's **left** tap-off/PDU; the B side (`MSB-B`/`UPS-B`/`BUSWAY-B`) always feeds the **right** one. This holds for every one of the 16 racks, not just `A01` shown above.
+The A side (`Power-A`/`UPS-A`/`BUSWAY-A`) always feeds each rack's **left** tap-off/PDU; the B side (`Power-B`/`UPS-B`/`BUSWAY-B`) always feeds the **right** one. This holds for every one of the 16 racks, not just `A01` shown above.
 
 ### Modeling decisions
 
-- **The building supply is a Power Panel + Power Feed, separate from the UPS.** Each side has its own main switchboard (`MSB-A`, `MSB-B`), each a Power Panel at Location `DC01` (building level, not the server room), each with exactly one Power Feed (`PF-MSB-A-to-UPS-A`, `PF-MSB-B-to-UPS-B`) cabled into its UPS's `Input` power port. The UPS stays an independent Device - it isn't an attribute of the feed. Two separate switchboards (not one panel with two feeds) means there is no single point of failure above the UPS, as in a real 2N / Tier III-IV design. Feed spec: AC, 3-phase, 400V, 63A breaker (the Galaxy VS 20kVA draws ~29A at 400V, plus battery charging), max utilization 80%. NetBox requires a feed type: A is `primary`, B is `redundant` - only NetBox's A/B label, both sides are still Active-Active.
+- **The building supply is a Power Panel + Power Feed, separate from the UPS.** Each side has its own main switchboard (`Power-A`, `Power-B`), each a Power Panel at Location `DC01` (building level, not the server room), each with exactly one Power Feed (`Power-To-UPS-A`, `Power-To-UPS-B`) cabled into its UPS's `Input` power port. The UPS stays an independent Device - it isn't an attribute of the feed. Two separate switchboards (not one panel with two feeds) means there is no single point of failure above the UPS, as in a real 2N / Tier III-IV design. Feed spec: AC, 3-phase, 400V, 63A breaker (the Galaxy VS 20kVA draws ~29A at 400V, plus battery charging), max utilization 80%. NetBox requires a feed type: A is `primary`, B is `redundant` - only NetBox's A/B label, both sides are still Active-Active.
+- **Feed utilization comes from `allocated_draw`.** NetBox 4.7 shows a feed's load by walking the chain down from the UPS `Input` port and summing each device power port's `allocated_draw` (any port with its own draw values set stops the walk there). Until the end devices' power ports have `allocated_draw` set, the feeds show 0VA - that's missing data, not a broken chain.
 - **The building panels, feeds and their 2 cables are set up by hand in the NetBox UI**, not by a script (Ariel's call - 2 panels, 2 feeds, 2 cables). `scripts/create_power_infrastructure.py` knows their names only so its old-model teardown never deletes them.
 - **UPS and Busway are Devices.** That gives them a device type, power ports and power outlets, and the UPS → Busway link is a real power cable. NetBox has no busway object, so the busway is a Device with the role `busway`.
 - **Each tap-off is a Device-level PowerOutlet on the Busway**, not from the shared Busway DeviceType template (Busway-A and Busway-B each need their own different set of 16 outlets, named `<rack>-L`/`<rack>-R`), with `power_port` set to that Busway's own "Input" port - so the whole busway run shares one input, and each tap-off is a real, separately-terminable outlet off it. Its connector type matches the Rack PDU's own power port (`iec-60309-3p-n-e-9h`), not the Busway's own "Input" port type.
@@ -128,7 +129,7 @@ An earlier version of this model assumed a busway tap-off wasn't a discrete term
 
 | Component | Qty | Split |
 | :--- | :--- | :--- |
-| Building main switchboard (Power Panel) | 2 | One per side (`MSB-A`, `MSB-B`), at Location `DC01` |
+| Building main switchboard (Power Panel) | 2 | One per side (`Power-A`, `Power-B`), at Location `DC01` |
 | Building feed (Power Feed) | 2 | One per switchboard, cabled to its UPS's `Input` |
 | UPS | 2 | One per side, in `Server-Room-01` |
 | Busway | 2 | One per side, spans the whole server room |
@@ -223,7 +224,7 @@ Known gaps, left open on purpose (don't block later stages):
 - VLANs and network segmentation are out of scope for this lab entirely (Ariel's call — see [section 4](#4-power-chain)).
 
 ### Stage 4 — Power & cabling
-The full power chain: `MSB-A/B` building switchboard (Power Panel) → `PF-MSB-A-to-UPS-A`/`PF-MSB-B-to-UPS-B` Power Feed → `UPS-A/B` → `Busway-A/B` → each rack's `<rack>-L`/`<rack>-R` tap-off PowerOutlet on the feeding Busway → `<rack>-left/right-PDU` → every powered device (Access Switch, Core Switch, Rack Server, Blade Chassis, KVM Switch, KVM Console — real cables to each device's actual power port(s)), every hop a real Cable. Both sides are Active-Active (no primary/redundant split — see [section 4](#4-power-chain)).
+The full power chain: `Power-A/B` building switchboard (Power Panel) → `Power-To-UPS-A`/`Power-To-UPS-B` Power Feed → `UPS-A/B` → `Busway-A/B` → each rack's `<rack>-L`/`<rack>-R` tap-off PowerOutlet on the feeding Busway → `<rack>-left/right-PDU` → every powered device (Access Switch, Core Switch, Rack Server, Blade Chassis, KVM Switch, KVM Console — real cables to each device's actual power port(s)), every hop a real Cable. Both sides are Active-Active (no primary/redundant split — see [section 4](#4-power-chain)).
 - [x] Power trace from a device's power port reaches its rack's `-left-PDU`/`-right-PDU`, and from there (via a real Cable) to its feeding Busway's `<rack>-L`/`<rack>-R` tap-off outlet
 - [x] A second run of every Stage 4 script (`create_power_infrastructure.py`, `create_power_cables.py`, `sync_device_components.py`, `create_server_power_cables.py`) reports 0 created/updated
 
@@ -266,7 +267,7 @@ Screenshots, the power diagram in `docs/`, a complete README, and a demo video.
 
 1. The `DC1` structure in NetBox: site, rooms, PODs and racks.
 2. Running the Python script that builds `DC1` from scratch, then a second run showing 0 changes.
-3. A rack elevation, and a power trace from a ToR all the way up to its building switchboard (`MSB-A`/`MSB-B`).
+3. A rack elevation, and a power trace from a ToR all the way up to its building switchboard (`Power-A`/`Power-B`).
 4. An Ansible playbook producing an audit report from NetBox.
 5. Powering on `Switch_Test` in EVE-NG, Diode's Network Discovery flagging it as unknown, and Device Discovery pulling it into NetBox automatically with real facts.
 6. The Topology View plugin showing the DC1 power chain (building switchboard → feed → UPS → busway → tap-off outlets → PDUs) as one continuous path, and the ToR/Core cabling.

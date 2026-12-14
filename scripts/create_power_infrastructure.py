@@ -32,7 +32,7 @@ Idempotently creates, for the whole site:
 Also tears down the old model if it's still there: the 32 per-rack
 PowerPanels, their 32 PowerFeeds (and the Cables terminated on them), and
 the "fed_from" CustomField definition itself. The two building-level
-panels MSB-A/MSB-B (BUILDING_PANEL_NAMES) and their feeds are created by
+panels Power-A/Power-B (BUILDING_PANEL_NAMES) and their feeds are created by
 hand in the UI and are never deleted here.
 
 No Cables are created here - UPS->Busway and Outlet->PDU cabling is
@@ -66,7 +66,7 @@ RACK_NAMES = [f"{row}{n:02d}" for row in ("A", "B") for n in range(1, 9)]
 # Building-level main switchboards feeding UPS-A/UPS-B (docs/design.md
 # section 4). Created by hand in the NetBox UI, never by this script - listed
 # here only so the old-model teardown below leaves them alone.
-BUILDING_PANEL_NAMES = {"MSB-A", "MSB-B"}
+BUILDING_PANEL_NAMES = {"Power-A", "Power-B"}
 
 # Matches the Rack PDU's own power port type, not the Busway's "Input" port
 PDU_OUTLET_TYPE = "iec-60309-3p-n-e-9h"
