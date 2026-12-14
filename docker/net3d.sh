@@ -278,44 +278,44 @@ rooms = [
     {
         "id": "dc01-server-room-01",
         "name": "DC01 · Server-Room-01",
-        "bounds": {"x": 0.0, "z": 0.0, "width": 11.2, "depth": 7.0},
-        "color": "#38bdf8",
+        "bounds": {"x": 0.0, "z": -3.85, "width": 9.4, "depth": 0.7},
+        "color": "#0284c7",
     },
     {
         "id": "dc01-pod-1",
         "name": "POD-1",
-        "bounds": {"x": -2.8, "z": 0.0, "width": 3.8, "depth": 5.4},
-        "color": "#3b82f6",
+        "bounds": {"x": -2.8, "z": 0.0, "width": 3.8, "depth": 5.2},
+        "color": "#2563eb",
     },
     {
         "id": "dc01-pod-1-row-a",
-        "name": "POD-1 · ROW-A (A01-A04)",
-        "bounds": {"x": -2.8, "z": z_row_a, "width": 3.4, "depth": 1.5},
-        "color": "#60a5fa",
+        "name": "ROW-A (A01-A04)",
+        "bounds": {"x": -2.8, "z": -2.95, "width": 3.4, "depth": 0.65},
+        "color": "#3b82f6",
     },
     {
         "id": "dc01-pod-1-row-b",
-        "name": "POD-1 · ROW-B (B01-B04)",
-        "bounds": {"x": -2.8, "z": z_row_b, "width": 3.4, "depth": 1.5},
-        "color": "#60a5fa",
+        "name": "ROW-B (B01-B04)",
+        "bounds": {"x": -2.8, "z": 2.95, "width": 3.4, "depth": 0.65},
+        "color": "#3b82f6",
     },
     {
         "id": "dc01-pod-2",
         "name": "POD-2",
-        "bounds": {"x": 2.8, "z": 0.0, "width": 3.8, "depth": 5.4},
-        "color": "#10b981",
+        "bounds": {"x": 2.8, "z": 0.0, "width": 3.8, "depth": 5.2},
+        "color": "#059669",
     },
     {
         "id": "dc01-pod-2-row-a",
-        "name": "POD-2 · ROW-A (A05-A08)",
-        "bounds": {"x": 2.8, "z": z_row_a, "width": 3.4, "depth": 1.5},
-        "color": "#34d399",
+        "name": "ROW-A (A05-A08)",
+        "bounds": {"x": 2.8, "z": -2.95, "width": 3.4, "depth": 0.65},
+        "color": "#10b981",
     },
     {
         "id": "dc01-pod-2-row-b",
-        "name": "POD-2 · ROW-B (B05-B08)",
-        "bounds": {"x": 2.8, "z": z_row_b, "width": 3.4, "depth": 1.5},
-        "color": "#34d399",
+        "name": "ROW-B (B05-B08)",
+        "bounds": {"x": 2.8, "z": 2.95, "width": 3.4, "depth": 0.65},
+        "color": "#10b981",
     },
 ]
 
@@ -324,7 +324,7 @@ layout_doc = {
     "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "racks": rack_overrides,
     "rooms": rooms,
-    "floor": {"width": 12.6, "depth": 8.4},
+    "floor": {"width": 12.6, "depth": 9.4},
 }
 
 out_file = layouts_dir / f"{urllib.parse.quote(site.name, safe='')}.json"
@@ -364,6 +364,7 @@ up() {
 case "${1:-}" in
   install) install ;;
   up)      up ;;
+  layout)  need_install; geocode_and_build_dc1_floorplan ;;
   down)    need_install; compose down ;;
   status)  need_install; compose ps ;;
   logs)    need_install; compose logs -f --tail 100 ;;

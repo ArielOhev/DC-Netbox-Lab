@@ -52,6 +52,9 @@ In real data centers, inventory drifts: gear gets racked, cabled, and powered on
 ### 5. Live Undocumented Switch Onboarded Automatically by NetBox Diode (`Switch_Test` `.99`)
 ![Diode Discovered Switch_Test in NetBox](docs/images/05-diode-switch-test.png)
 
+### 6. Interactive 3D Data Center Floor Plan (`net3d`: `Tel Aviv → DC01 → POD-1 & POD-2 → ROW-A / ROW-B`)
+![3D Data Center POD-1 and POD-2 View in net3d](docs/images/06-net3d-dc01-pods.png)
+
 ---
 
 ## Lab Network & Components
