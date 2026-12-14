@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bgLab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="0" y="0" width="1160" height="540" rx="16" fill="url(#bgLab)"/>
+  <rect x="12" y="12" width="1136" height="516" rx="12" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Title -->
+  <text x="40" y="50" fill="#f8fafc" font-size="22" font-weight="700">DC-Netbox-Lab — Architecture &amp; Automated Discovery Pipeline</text>
+  <text x="40" y="74" fill="#94a3b8" font-size="13.5">VMware Workstation bridged onto reserved lab block 192.168.1.80–192.168.1.99 (home LAN devices outside .80–.99 are never scanned)</text>
+
+  <!-- Left Host: EVE-NG -->
+  <rect x="38" y="102" width="380" height="340" rx="12" fill="#1e293b" fill-opacity="0.55" stroke="#475569" stroke-width="1.5"/>
+  <text x="58" y="130" fill="#f8fafc" font-size="15" font-weight="700">EVE-NG Network Emulation VM</text>
+  <text x="58" y="150" fill="#38bdf8" font-size="12.5" font-weight="600">192.168.1.81 · Bridged Cloud0 (pnet0 / VLAN 197)</text>
+
+  <!-- Documented Switches in EVE-NG -->
+  <rect x="58" y="172" width="340" height="110" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.2"/>
+  <text x="76" y="196" fill="#e2e8f0" font-size="13" font-weight="700">Documented Live Cisco IOSvL2 Switches</text>
+  <text x="76" y="218" fill="#94a3b8" font-size="11.5">• CORE-01 (Rack A01) — 192.168.1.91</text>
+  <text x="76" y="238" fill="#94a3b8" font-size="11.5">• CORE-02 (Rack A05) — 192.168.1.92</text>
+  <text x="76" y="258" fill="#94a3b8" font-size="11.5">• TOR-01 / TOR-02 (A01/A02) — 192.168.1.93 / .94</text>
+
+  <!-- Undocumented Target: Switch_Test -->
+  <rect x="58" y="302" width="340" height="118" rx="8" fill="#422006" fill-opacity="0.55" stroke="#fbbf24" stroke-width="1.8"/>
+  <rect x="270" y="314" width="114" height="22" rx="11" fill="#78350f" stroke="#fbbf24" stroke-width="1"/>
+  <text x="327" y="329" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">DISCOVERY TARGET</text>
+  <text x="76" y="330" fill="#fef3c7" font-size="15" font-weight="700">Switch_Test (.99)</text>
+  <text x="76" y="353" fill="#fde68a" font-size="12">Cisco IOSvL2 · 192.168.1.99/24 (Vlan197)</text>
+  <text x="76" y="374" fill="#fcd34d" font-size="11">Intentionally omitted from YAML/Excel build:</text>
+  <text x="76" y="393" fill="#fcd34d" font-size="11">found &amp; onboarded automatically by Diode + SSH</text>
+
+
+  <!-- Right Host: dc-lab-srv -->
+  <rect x="520" y="102" width="602" height="340" rx="12" fill="#1e293b" fill-opacity="0.55" stroke="#475569" stroke-width="1.5"/>
+  <text x="542" y="130" fill="#f8fafc" font-size="15" font-weight="700">dc-lab-srv (Ubuntu Server 26.04 LTS)</text>
+  <text x="542" y="150" fill="#34d399" font-size="12.5" font-weight="600">192.168.1.80 · Docker Engine + Python 3 (.venv) + Ansible</text>
+
+  <!-- Orb Agent Box -->
+  <rect x="540" y="172" width="234" height="115" rx="8" fill="#0f172a" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="657" y="196" text-anchor="middle" fill="#fde68a" font-size="13.5" font-weight="700">Orb Agent (NetBox Discovery)</text>
+  <text x="657" y="217" text-anchor="middle" fill="#cbd5e1" font-size="11">1. network_discovery (NMAP .80-99)</text>
+  <text x="657" y="236" text-anchor="middle" fill="#cbd5e1" font-size="11">2. device_discovery (NAPALM ios SSH)</text>
+  <text x="657" y="257" text-anchor="middle" fill="#94a3b8" font-size="10.5">discovery/agent.yaml + run_orb.sh</text>
+
+  <!-- Diode Server Box -->
+  <rect x="540" y="314" width="234" height="106" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+  <text x="657" y="340" text-anchor="middle" fill="#bae6fd" font-size="13.5" font-weight="700">NetBox Diode Server (:8080)</text>
+  <text x="657" y="361" text-anchor="middle" fill="#cbd5e1" font-size="11">gRPC Ingester + Reconciler + OAuth2</text>
+  <text x="657" y="381" text-anchor="middle" fill="#94a3b8" font-size="10.5">Reconciles discovered entities into DC1</text>
+  <text x="657" y="400" text-anchor="middle" fill="#7dd3fc" font-size="10.5">docker/diode.sh (/opt/diode)</text>
+
+  <!-- NetBox Box (Source of Truth) -->
+  <rect x="844" y="172" width="260" height="145" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="974" y="198" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">NetBox v4.7 (:8000)</text>
+  <text x="974" y="218" text-anchor="middle" fill="#93c5fd" font-size="11.5" font-weight="600">Single Source of Truth (DC1)</text>
+  <text x="974" y="242" text-anchor="middle" fill="#dbeafe" font-size="11">• 16 Racks (POD-1/2 · ROW-A/B)</text>
+  <text x="974" y="261" text-anchor="middle" fill="#dbeafe" font-size="11">• Full 2N A/B Power Chain &amp; Cables</text>
+  <text x="974" y="280" text-anchor="middle" fill="#dbeafe" font-size="11">• Plugins: Diode + Topology Views</text>
+  <text x="974" y="300" text-anchor="middle" fill="#93c5fd" font-size="10.5">Custom image: docker/Dockerfile-Plugins</text>
+
+  <!-- Python + Ansible Automation Box -->
+  <rect x="844" y="334" width="260" height="86" rx="8" fill="#064e3b" fill-opacity="0.7" stroke="#34d399" stroke-width="1.4"/>
+  <text x="974" y="357" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="700">Python (pynetbox) &amp; Ansible</text>
+  <text x="974" y="377" text-anchor="middle" fill="#a7f3d0" font-size="10.5">• Idempotent DC1 build from YAML &amp; Excel</text>
+  <text x="974" y="395" text-anchor="middle" fill="#a7f3d0" font-size="10.5">• nb_inventory + 3 CSV Audit Reports + SSH</text>
+
+  <!-- Arrows -->
+  <!-- Orb Agent -> Switch_Test (NMAP + SSH) -->
+  <path d="M 540 230 L 470 230 L 470 355 L 404 355" fill="none" stroke="#fbbf24" stroke-width="2.3" marker-end="url(#arrAmber)"/>
+  <text x="468" y="218" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="600">NMAP + SSH (ios)</text>
+
+  <!-- Orb Agent -> Diode Server (gRPC :8080) -->
+  <line x1="657" y1="287" x2="657" y2="310" stroke="#38bdf8" stroke-width="2.3" marker-end="url(#arrCyan)"/>
+  <text x="702" y="303" fill="#7dd3fc" font-size="10" font-weight="600">gRPC :8080</text>
+
+  <!-- Diode Server <-> NetBox Plugin -->
+  <path d="M 774 365 L 808 365 L 808 255 L 840 255" fill="none" stroke="#38bdf8" stroke-width="2.3" marker-end="url(#arrCyan)"/>
+  <text x="809" y="242" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="600">Plugin API</text>
+
+  <!-- Python/Ansible <-> NetBox REST API -->
+  <line x1="974" y1="334" x2="974" y2="321" stroke="#34d399" stroke-width="2.3" marker-end="url(#arrGreen)"/>
+
+  <!-- Ansible -> Switch_Test live SSH facts -->
+  <path d="M 974 420 L 974 472 L 228 472 L 228 424" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrGreen)"/>
+  <text x="600" y="464" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="600">Stage 6 Live SSH Facts: playbooks/gather_switch_facts.yml (via NetBox nb_inventory -&gt; 192.168.1.99)</text>
+
+  <!-- Bottom Bridged Network Note -->
+  <text x="40" y="508" fill="#94a3b8" font-size="12">Bridged LAN: 192.168.1.0/24 (Gateway 192.168.1.1)  ·  Reserved Lab Range: 192.168.1.80–192.168.1.99  ·  API Auth: NetBox v4.7 Token v2 (Bearer nbt_…)</text>
+</svg>
