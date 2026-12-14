@@ -1,0 +1,22 @@
+---
+manufacturer: APC
+model: Galaxy VL 200kVA
+slug: apc-galaxy-vl-200kva
+part_number: GVL200K500DS
+u_height: 0
+is_full_depth: true
+weight: 520
+weight_unit: kg
+comments: >-
+  Floor-standing modular 3-phase UPS, 200kVA/200kW (scalable), 380/400/415V
+  3-phase in/out, N+1 internal redundancy. Not rack-mounted - site equipment
+  in the server room, assigned to a Location only. Feeds one Busway train.
+power-ports:
+  - name: Input
+    type: iec-60309-3p-e-4h
+    maximum_draw: 200000
+    allocated_draw: 200000
+power-outlets:
+  - name: Output
+    type: iec-60309-3p-e-4h
+    power_port: Input

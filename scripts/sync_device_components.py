@@ -9,12 +9,14 @@ automatically - this script catches them up, in two independent passes:
 
 1. Front/rear ports on ODF Devices (the 16 Fibernet ODFs), across a few
    passes of fixing their front/rear port modeling.
-2. Power ports (PSU1/PSU2) on Access Switch, Core Switch, Rack Server,
-   Blade Chassis, KVM Switch and KVM Console Devices, after PR #29 added
-   their vendored DeviceTypes' missing power-port templates. Also
-   reconciles an *existing* PowerPort's type/maximum_draw/allocated_draw
-   against its DeviceType's template, since NetBox never pushes a later
-   template edit onto Devices created before it.
+2. Power ports (PSU1/PSU2, or a UPS/Busway/PDU's "Input") on Access
+   Switch, Core Switch, Rack Server, Blade Chassis, KVM Switch, KVM
+   Console and Power (UPS-A/UPS-B, Busway-A/Busway-B, the 32 Rack PDUs)
+   Devices, after PR #29 added their vendored DeviceTypes' missing
+   power-port templates. Also reconciles an *existing* PowerPort's
+   type/maximum_draw/allocated_draw against its DeviceType's template,
+   since NetBox never pushes a later template edit onto Devices created
+   before it, or a later device_type swap (e.g. a UPS model upgrade).
 
 Every other role is left untouched by either pass.
 
@@ -57,6 +59,7 @@ POWER_PORT_ROLE_SLUGS = (
     "blade-chassis",
     "kvm-switch",
     "kvm-console",
+    "power",
 )
 
 
@@ -231,7 +234,8 @@ def devices_for_roles(nb: pynetbox.api, role_slugs: tuple[str, ...]) -> list[Rec
 
 def main() -> None:
     """Sync front/rear ports on ODF Devices and power ports on the 6
-    server/switch roles, each from their DeviceType's templates."""
+    server/switch roles plus the Power role, each from their DeviceType's
+    templates."""
     nb = connect()
     rear_counters = Counters()
     front_counters = Counters()
