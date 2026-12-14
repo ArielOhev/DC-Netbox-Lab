@@ -248,7 +248,17 @@ Screenshots, SVG architecture & 2N power-chain diagrams, automated Topology View
 
 ---
 
-## 8. Demo Video (3-4 minutes)
+## 8. Known Gaps
+
+Intentional scope boundaries, not bugs:
+
+- MAC addresses and `oob_ip`s for blades, blade chassis, KVM gear, and Power-role devices are deferred on purpose, and surfaced by `report_data_quality.yml`; single-corded `AP5719` KVM consoles are likewise surfaced by `report_power_redundancy.yml`.
+- Two DeviceTypes (`UCSB-5108-AC2`, `UCSB-B200-M5`) have unset catalog weights, surfaced by `report_rack_weight.yml`.
+- VLAN segmentation and L2 ToR-to-Core data cabling are out of scope for this power- and discovery-focused DCIM lab.
+
+---
+
+## 9. Demo Video (3-4 minutes)
 
 1. The `DC1` structure in NetBox: site, rooms, PODs and racks.
 2. Running the Python script that builds `DC1` from scratch, then a second run showing 0 changes.
@@ -259,7 +269,7 @@ Screenshots, SVG architecture & 2N power-chain diagrams, automated Topology View
 
 ---
 
-## 9. Plugins
+## 10. Plugins
 
 | Plugin | Added? | Why |
 | :--- | :--- | :--- |

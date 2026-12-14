@@ -24,8 +24,6 @@
 - [Quick Start](#quick-start)
 - [Full Setup: Reproducing DC1 End-to-End](#full-setup-reproducing-dc1-end-to-end)
 - [Repository Structure](#repository-structure)
-- [Roadmap](#roadmap)
-- [Known Gaps](#known-gaps)
 - [Security](#security)
 
 </details>
@@ -204,29 +202,6 @@ DC-Netbox-Lab/
 ├── requirements.txt   # Python dependencies (pynetbox, ansible-core, openpyxl, requests, PyYAML, python-dotenv)
 └── requirements.yml   # Ansible Galaxy collection (netbox.netbox)
 ```
-
----
-
-## Roadmap
-
-- [x] **Stage 0: Environment & repo** — reserved `192.168.1.80`–`.99`, `dc-lab-srv` (`.80`) + `EVE-NG` (`.81`).
-- [x] **Stage 1: NetBox & API** — custom NetBox v4.7 Docker image, API token v2, Python `.venv` & `netbox.netbox`.
-- [x] **Stage 2: Hierarchy & racks** — idempotent Region, Site, nested Locations & 16 racks (`0 created, 0 updated` on rerun).
-- [x] **Stage 3: Devices** — vendored DeviceTypes, elevation images, roles, tags & all 16 front/rear rack elevations.
-- [x] **Stage 4: Power & cabling** — full 2N Active-Active `Panel → Feed → UPS → Busway → Tap-Off → PDU → PSU` cable chain with live wattage rollups.
-- [x] **Stage 5: Ansible inventory & reports** — `nb_inventory` + 3 REST-API CSV audit playbooks + per-rack 2N kW utilization audit.
-- [x] **Stage 6: Discovery with NetBox Diode** — self-hosted Diode + Orb Agent discovering `Switch_Test` (`.99`) over SSH (`0 gaps`) + live Ansible SSH facts.
-- [x] **Stage 7: Documentation, Topology Views, 3D viewer & demo guide** — SVG power/architecture diagrams, automated 2N Topology Views, `net3d` integration & demo run-of-show.
-
----
-
-## Known Gaps
-
-Intentional scope boundaries, not bugs:
-
-- MAC addresses and `oob_ip`s for blades, blade chassis, KVM gear, and Power-role devices are deferred on purpose, and surfaced by `report_data_quality.yml`; single-corded `AP5719` KVM consoles are likewise surfaced by `report_power_redundancy.yml`.
-- Two DeviceTypes (`UCSB-5108-AC2`, `UCSB-B200-M5`) have unset catalog weights, surfaced by `report_rack_weight.yml`.
-- VLAN segmentation and L2 ToR-to-Core data cabling are out of scope for this power- and discovery-focused DCIM lab.
 
 ---
 
