@@ -2,11 +2,15 @@
 # Stage 7 (bonus 3D viewer): run net3d against DC-Netbox-Lab's NetBox v4.7.
 #
 # Upstream project: https://github.com/hervehildenbrand/net3d
-# Zoom continuously from the world map (Site: Tel Aviv) -> 3D glass building
-# (16 racks across POD-1/2, ROW-A/B) -> 3D rack elevation with live cabling.
+# Customized automatically for DC-Netbox-Lab:
+#   1. Starts on a clean, watermark-free map of Israel centered on Tel Aviv.
+#   2. Zooms into DC01 -> Server-Room-01 with labeled 3D floor zones & overhead
+#      signs for POD-1 (ROW-A: A01-A04, ROW-B: B01-B04) and POD-2 (ROW-A: A05-A08,
+#      ROW-B: B05-B08), plus full location paths in every rack's side panel.
+#   3. Supports NetBox v4.7 API Token v2 (`Bearer nbt_...`) and LAN HTTP IPs.
 #
 # Usage (from the repo root):
-#   ./docker/net3d.sh install   # clone net3d (git-ignored), patch NetBox v4.7 v2 token auth, geocode Tel Aviv
+#   ./docker/net3d.sh install   # clone net3d (git-ignored) and configure Israel map + DC01/POD 3D floor plan
 #   ./docker/net3d.sh up        # build & start net3d on http://192.168.1.80:9000
 #   ./docker/net3d.sh status    # show container status
 #   ./docker/net3d.sh logs      # follow net3d container logs
@@ -45,30 +49,29 @@ read_env_var() {
 }
 
 patch_net3d_for_lab() {
-  # 1. Upstream net3d hardcodes `Authorization: Token ${token}` (NetBox v1 header).
-  #    NetBox 4.7 API tokens v2 (`nbt_...`) require `Authorization: Bearer ${token}`.
-  # 2. Upstream net3d enables @fastify/helmet's default `upgrade-insecure-requests`
-  #    CSP directive, which works on http://localhost but forces Chrome on a plain
-  #    HTTP LAN IP (http://192.168.1.80:9000) to rewrite /assets/*.js to https://,
-  #    causing a blank white screen. Disable upgradeInsecureRequests + HSTS for LAN HTTP.
   python3 - "${NET3D_DIR}" << 'PY'
 import pathlib
 import sys
 
-root = pathlib.Path(sys.argv[1]) / "packages" / "server" / "src"
-expr = "(token.startsWith('nbt_') || token.startsWith('Bearer ') ? `Bearer ${token.replace(/^Bearer\\s+/, '')}` : `Token ${token}`)"
+repo = pathlib.Path(sys.argv[1])
+srv = repo / "packages" / "server" / "src"
+web = repo / "packages" / "web" / "src"
+shared = repo / "packages" / "shared" / "src"
 
 patched = 0
-for fname in ("netbox.ts", "connection-check.ts"):
-    path = root / fname
-    if not path.exists():
-        continue
-    text = path.read_text(encoding="utf-8")
-    if "`Token ${token}`" in text:
-        path.write_text(text.replace("`Token ${token}`", expr), encoding="utf-8")
-        patched += 1
 
-app_ts = root / "app.ts"
+# 1. NetBox v4.7 API Token v2 (`Bearer nbt_...`) support
+expr = "(token.startsWith('nbt_') || token.startsWith('Bearer ') ? `Bearer ${token.replace(/^Bearer\\s+/, '')}` : `Token ${token}`)"
+for fname in ("netbox.ts", "connection-check.ts"):
+    path = srv / fname
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        if "`Token ${token}`" in text:
+            path.write_text(text.replace("`Token ${token}`", expr), encoding="utf-8")
+            patched += 1
+
+# 2. Allow plain HTTP over LAN IP (disable Helmet upgrade-insecure-requests & HSTS)
+app_ts = srv / "app.ts"
 if app_ts.exists():
     app_text = app_ts.read_text(encoding="utf-8")
     changed = False
@@ -90,11 +93,85 @@ if app_ts.exists():
         app_ts.write_text(app_text, encoding="utf-8")
         patched += 1
 
-print(f"   Applied NetBox v4.7 Bearer auth + LAN HTTP CSP fixes across {patched} file(s).")
+# 3. Clean watermark-free Israel map tiles (Esri World Street Map when VITE_CARTO_KEY is unset)
+tile_ts = web / "map" / "tileUrl.ts"
+if tile_ts.exists():
+    new_tile_ts = """export function cartoTileUrl(key: string | undefined): string {
+  if (key) return `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${key}`
+  return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+}
+"""
+    if tile_ts.read_text(encoding="utf-8") != new_tile_ts:
+        tile_ts.write_text(new_tile_ts, encoding="utf-8")
+        patched += 1
+
+# 4. Frame the full map of Israel (Eilat to Galilee) on startup when Tel Aviv is the active site
+maparcs_ts = shared / "maparcs.ts"
+if maparcs_ts.exists():
+    mtext = maparcs_ts.read_text(encoding="utf-8")
+    target = "return { south: south - PAD_DEG, north: north + PAD_DEG, west: west - PAD_DEG, east: east + PAD_DEG }"
+    israel_frame = (
+        "if (pts.length === 1 && south > 29 && north < 34 && west > 34 && east < 36) {\n"
+        "    return { south: 29.45, west: 33.8, north: 33.4, east: 35.95 }\n"
+        "  }\n  " + target
+    )
+    if "south: 29.45" not in mtext and target in mtext:
+        maparcs_ts.write_text(mtext.replace(target, israel_frame, 1), encoding="utf-8")
+        patched += 1
+
+# 5. Fetch full NetBox Location hierarchy (DC01 / Server-Room-01 / POD-1 / ROW-A) instead of leaf-only ROW-A
+gql_ts = srv / "graphql-dialect.ts"
+if gql_ts.exists():
+    gtext = gql_ts.read_text(encoding="utf-8")
+    if "location { name }" in gtext:
+        gql_ts.write_text(
+            gtext.replace(
+                "location { name }",
+                "location { name parent { name parent { name parent { name } } } }",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        patched += 1
+
+nb_ts = srv / "netbox.ts"
+if nb_ts.exists():
+    ntext = nb_ts.read_text(encoding="utf-8")
+    if "formatLocationPath" not in ntext and "location: r.location?.name ?? null," in ntext:
+        helper = """function formatLocationPath(loc: unknown): string | null {
+  const parts: string[] = []
+  let cur = loc as { name?: unknown; parent?: unknown } | null | undefined
+  while (cur && typeof cur.name === 'string') {
+    parts.push(cur.name)
+    cur = cur.parent as { name?: unknown; parent?: unknown } | null | undefined
+  }
+  return parts.length ? parts.reverse().join(' / ') : null
+}
+
+export function normalizeRawRacks"""
+        ntext = ntext.replace("export function normalizeRawRacks", helper, 1)
+        ntext = ntext.replace("location: r.location?.name ?? null,", "location: formatLocationPath(r.location),", 1)
+        nb_ts.write_text(ntext, encoding="utf-8")
+        patched += 1
+
+# 6. Float 3D Room / POD / Row billboard signs at y=2.45m (above 1.87m 42U racks) so they are always visible
+rooms_tsx = web / "scene" / "Rooms.tsx"
+if rooms_tsx.exists():
+    rtext = rooms_tsx.read_text(encoding="utf-8")
+    if "position={[r.bounds.x, 0.55, r.bounds.z]}" in rtext:
+        rtext = rtext.replace(
+            "position={[r.bounds.x, 0.55, r.bounds.z]}",
+            "position={[r.bounds.x, 2.45, r.bounds.z]}",
+            1,
+        ).replace("fontSize={0.3}", "fontSize={0.34}", 1)
+        rooms_tsx.write_text(rtext, encoding="utf-8")
+        patched += 1
+
+print(f"   Applied Israel map, DC01/POD hierarchy & LAN HTTP patches across {patched} file(s).")
 PY
 }
 
-sync_net3d_env() {
+sync_net3d_env_and_compose() {
   local nb_url nb_token
   nb_url="$(read_env_var NETBOX_URL)"
   nb_token="$(read_env_var NETBOX_TOKEN)"
@@ -106,7 +183,6 @@ sync_net3d_env() {
     exit 1
   fi
 
-  # If NETBOX_URL points to localhost, rewrite to host IP so the net3d container reaches NetBox
   if [[ "${nb_url}" == *"localhost"* || "${nb_url}" == *"127.0.0.1"* ]]; then
     local host_ip
     host_ip="$(hostname -I | awk '{print $1}')"
@@ -121,24 +197,39 @@ NETBOX_TLS_VERIFY=false
 PREWARM=1
 EOF
   chmod 600 "${NET3D_DIR}/.env"
+
+  mkdir -p "${NET3D_DIR}/layouts"
+  cat > "${NET3D_DIR}/docker-compose.override.yml" << 'EOF'
+services:
+  net3d:
+    environment:
+      LAYOUT_DIR: /app/layouts
+      LAYOUT_EDIT: "1"
+    volumes:
+      - ./layouts:/app/layouts
+EOF
 }
 
-geocode_tel_aviv_site() {
-  # net3d auto-fits its world map to geocoded NetBox Sites. Set Tel Aviv's
-  # latitude/longitude idempotently if unset (leaves create_hierarchy.py untouched).
+geocode_and_build_dc1_floorplan() {
   local py_bin="python3"
   if [[ -x "${REPO_ROOT}/.venv/bin/python" ]]; then
     py_bin="${REPO_ROOT}/.venv/bin/python"
   fi
 
-  "${py_bin}" - "${REPO_ROOT}" << 'PY'
+  "${py_bin}" - "${REPO_ROOT}" "${NET3D_DIR}/layouts" << 'PY'
+import datetime
+import json
 import os
 import pathlib
 import sys
+import urllib.parse
 import pynetbox
 from dotenv import load_dotenv
 
 repo = pathlib.Path(sys.argv[1])
+layouts_dir = pathlib.Path(sys.argv[2])
+layouts_dir.mkdir(parents=True, exist_ok=True)
+
 load_dotenv(repo / ".env")
 url = os.getenv("NETBOX_URL", "").rstrip("/")
 token = os.getenv("NETBOX_TOKEN", "").strip().removeprefix("Bearer ").strip()
@@ -146,19 +237,99 @@ verify = os.getenv("NETBOX_SSL_VERIFY", "false").lower() == "true"
 
 nb = pynetbox.api(url, token=token)
 nb.http_session.verify = verify
+
 site = nb.dcim.sites.get(slug="tel-aviv") or nb.dcim.sites.get(name="Tel Aviv")
 if site is None:
-    print("   [WARN] Site 'Tel Aviv' not found in NetBox yet; skipping GPS coordinates.")
+    print("   [WARN] Site 'Tel Aviv' not found in NetBox yet; skipping floor plan.")
     sys.exit(0)
 
+# 1. Ensure Tel Aviv has GPS coordinates so it sits on Israel on the opening map
 lat, lon = 32.0853, 34.7818
 cur_lat = float(site.latitude) if site.latitude is not None else None
 cur_lon = float(site.longitude) if site.longitude is not None else None
 if cur_lat != lat or cur_lon != lon:
     site.update({"latitude": lat, "longitude": lon})
     print(f"   Set GPS coordinates on Site '{site.name}' -> ({lat}, {lon})")
-else:
-    print(f"   Site '{site.name}' already geocoded at ({lat}, {lon})")
+
+# 2. Generate 3D floor plan separating DC01 -> Server-Room-01 into POD-1 and POD-2
+racks_by_name = {r.name.upper(): str(r.id) for r in nb.dcim.racks.filter(site_id=site.id)}
+
+# Pitch = 0.80m between adjacent racks in a 4-rack row; 2.4m aisle between POD-1 and POD-2
+pod1_xs = [-4.0, -3.2, -2.4, -1.6]
+pod2_xs = [1.6, 2.4, 3.2, 4.0]
+z_row_a = -1.75
+z_row_b = 1.75
+
+rack_overrides = []
+for idx, rname in enumerate(("A01", "A02", "A03", "A04")):
+    if rname in racks_by_name:
+        rack_overrides.append({"rackId": racks_by_name[rname], "x": pod1_xs[idx], "z": z_row_a, "rotationDeg": 0})
+for idx, rname in enumerate(("B01", "B02", "B03", "B04")):
+    if rname in racks_by_name:
+        rack_overrides.append({"rackId": racks_by_name[rname], "x": pod1_xs[idx], "z": z_row_b, "rotationDeg": 180})
+for idx, rname in enumerate(("A05", "A06", "A07", "A08")):
+    if rname in racks_by_name:
+        rack_overrides.append({"rackId": racks_by_name[rname], "x": pod2_xs[idx], "z": z_row_a, "rotationDeg": 0})
+for idx, rname in enumerate(("B05", "B06", "B07", "B08")):
+    if rname in racks_by_name:
+        rack_overrides.append({"rackId": racks_by_name[rname], "x": pod2_xs[idx], "z": z_row_b, "rotationDeg": 180})
+
+rooms = [
+    {
+        "id": "dc01-server-room-01",
+        "name": "DC01 · Server-Room-01",
+        "bounds": {"x": 0.0, "z": 0.0, "width": 11.2, "depth": 7.0},
+        "color": "#38bdf8",
+    },
+    {
+        "id": "dc01-pod-1",
+        "name": "POD-1",
+        "bounds": {"x": -2.8, "z": 0.0, "width": 3.8, "depth": 5.4},
+        "color": "#3b82f6",
+    },
+    {
+        "id": "dc01-pod-1-row-a",
+        "name": "POD-1 · ROW-A (A01-A04)",
+        "bounds": {"x": -2.8, "z": z_row_a, "width": 3.4, "depth": 1.5},
+        "color": "#60a5fa",
+    },
+    {
+        "id": "dc01-pod-1-row-b",
+        "name": "POD-1 · ROW-B (B01-B04)",
+        "bounds": {"x": -2.8, "z": z_row_b, "width": 3.4, "depth": 1.5},
+        "color": "#60a5fa",
+    },
+    {
+        "id": "dc01-pod-2",
+        "name": "POD-2",
+        "bounds": {"x": 2.8, "z": 0.0, "width": 3.8, "depth": 5.4},
+        "color": "#10b981",
+    },
+    {
+        "id": "dc01-pod-2-row-a",
+        "name": "POD-2 · ROW-A (A05-A08)",
+        "bounds": {"x": 2.8, "z": z_row_a, "width": 3.4, "depth": 1.5},
+        "color": "#34d399",
+    },
+    {
+        "id": "dc01-pod-2-row-b",
+        "name": "POD-2 · ROW-B (B05-B08)",
+        "bounds": {"x": 2.8, "z": z_row_b, "width": 3.4, "depth": 1.5},
+        "color": "#34d399",
+    },
+]
+
+layout_doc = {
+    "version": 1,
+    "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "racks": rack_overrides,
+    "rooms": rooms,
+    "floor": {"width": 12.6, "depth": 8.4},
+}
+
+out_file = layouts_dir / f"{urllib.parse.quote(site.name, safe='')}.json"
+out_file.write_text(json.dumps(layout_doc, indent=2), encoding="utf-8")
+print(f"   Generated 3D floor plan ({len(rack_overrides)} racks across POD-1 & POD-2) -> {out_file.name}")
 PY
 }
 
@@ -170,25 +341,21 @@ install() {
     echo ">> Already cloned: ${NET3D_DIR}"
   fi
 
-  echo ">> Enabling NetBox v4.7 API Token v2 (Bearer nbt_...) support"
+  echo ">> Customizing net3d for Israel map + DC01 / POD-1 & POD-2 3D layout"
   patch_net3d_for_lab
-
-  echo ">> Writing ${NET3D_DIR}/.env from repo .env (port ${NET3D_PORT})"
-  sync_net3d_env
-
-  echo ">> Ensuring Site 'Tel Aviv' has GPS coordinates for net3d's world map"
-  geocode_tel_aviv_site
+  sync_net3d_env_and_compose
+  geocode_and_build_dc1_floorplan
 
   echo ">> Done. Next: ./docker/net3d.sh up"
 }
 
 up() {
   need_install
-  sync_net3d_env
   patch_net3d_for_lab
-  geocode_tel_aviv_site
-  echo ">> Building and starting net3d on port ${NET3D_PORT} (first build takes ~1-2 min)"
-  compose up -d --build
+  sync_net3d_env_and_compose
+  geocode_and_build_dc1_floorplan
+  echo ">> Rebuilding and starting net3d on port ${NET3D_PORT}"
+  compose up -d --build --force-recreate
   compose ps
   echo ""
   echo ">> net3d 3D Data Center Viewer is up: http://$(hostname -I | awk '{print $1}'):${NET3D_PORT}"
@@ -201,7 +368,7 @@ case "${1:-}" in
   status)  need_install; compose ps ;;
   logs)    need_install; compose logs -f --tail 100 ;;
   *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
