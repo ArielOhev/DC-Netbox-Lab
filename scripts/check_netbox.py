@@ -34,7 +34,7 @@ def main() -> None:
     url = os.getenv("NETBOX_URL", "").rstrip("/")
     # NetBox's "Copy" button copies "Bearer nbt_...": accept the token with or without it
     token = os.getenv("NETBOX_TOKEN", "").strip().removeprefix("Bearer ").strip()
-    verify = os.getenv("NETBOX_SSL_VERIFY", "false").lower() == "true"
+    verify = os.getenv("NETBOX_SSL_VERIFY", "true").lower() == "true"
 
     if not url:
         fail("NETBOX_URL is empty in .env")

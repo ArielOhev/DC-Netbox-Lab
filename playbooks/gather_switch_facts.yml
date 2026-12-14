@@ -145,7 +145,7 @@
         SSH_CFG: "{{ ssh_config_file }}"
       register: live_ssh_result
       changed_when: false
-      no_log: false
+      no_log: true
 
     - name: Parse live SSH facts
       ansible.builtin.set_fact:

@@ -89,7 +89,7 @@ def load_config() -> tuple[str, str, bool]:
 
     url = os.getenv("NETBOX_URL", "").rstrip("/")
     token = os.getenv("NETBOX_TOKEN", "").strip().removeprefix("Bearer ").strip()
-    verify = os.getenv("NETBOX_SSL_VERIFY", "false").lower() == "true"
+    verify = os.getenv("NETBOX_SSL_VERIFY", "true").lower() == "true"
 
     if not url:
         fail("NETBOX_URL is empty in .env")
