@@ -9,7 +9,7 @@
 
 <p align="center"><strong>An automated DCIM & network source-of-truth lab: a 16-rack data center modeled end-to-end in NetBox, with a real 2N power chain, idempotent provisioning, compliance auditing, and live network discovery.</strong></p>
 
-> **Full design reference:** [`docs/design.md`](docs/design.md) · **Demo run-of-show:** [`docs/demo-script.md`](docs/demo-script.md)
+> **Full design reference:** [`docs/design.md`](docs/design.md) ·
 
 ---
 
