@@ -52,7 +52,7 @@ In real data centers, inventory drifts: gear gets racked, cabled, and powered on
 ### 5. Live Undocumented Switch Onboarded Automatically by NetBox Diode (`Switch_Test` `.99`)
 ![Diode Discovered Switch_Test in NetBox](docs/images/05-diode-switch-test.png)
 
-### 6. Interactive 3D Data Center Floor Plan (`net3d`: `Tel Aviv → DC01 → POD-1 & POD-2 → ROW-A / ROW-B`)
+### 6. Interactive 3D Data Center Floor Plan (`net3d`: `DC01 → POD-1 & POD-2 → ROW-A / ROW-B`)
 ![3D Data Center POD-1 and POD-2 View in net3d](docs/images/06-net3d-dc01-pods.png)
 
 ---
@@ -172,10 +172,10 @@ ansible-playbook playbooks/gather_switch_facts.yml        # pull live IOS facts 
 
 ### 5. Optional 3D Data Center Visualization (`net3d` on `:9000`)
 
-Explore `Site: Tel Aviv` → 3D glass server room → all 16 racks at true U-positions using [net3d](https://github.com/hervehildenbrand/net3d):
+Explore `Site: DC01` (net3d's display name for NetBox's real Site "Tel Aviv" - cosmetic only, nothing is renamed in NetBox) → 3D glass server room → all 16 racks at true U-positions using [net3d](https://github.com/hervehildenbrand/net3d):
 
 ```bash
-./docker/net3d.sh install       # clone net3d, enable NetBox v4.7 Bearer token v2 & geocode Tel Aviv
+./docker/net3d.sh install       # clone net3d, enable NetBox v4.7 Bearer token v2 & geocode the site
 ./docker/net3d.sh up            # build & launch on http://192.168.1.80:9000
 ```
 

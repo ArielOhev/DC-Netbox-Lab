@@ -66,7 +66,10 @@ for fname in ("netbox.ts", "connection-check.ts"):
     path = srv / fname
     if path.exists():
         text = path.read_text(encoding="utf-8")
-        if "`Token ${token}`" in text:
+        # guard on the replacement's own marker, not just the substring it
+        # ends with - otherwise this patch matches its own output and nests
+        # deeper every run instead of being a no-op the second time
+        if "`Token ${token}`" in text and "startsWith('nbt_')" not in text:
             path.write_text(text.replace("`Token ${token}`", expr), encoding="utf-8")
             patched += 1
 
@@ -165,6 +168,85 @@ if rooms_tsx.exists():
             1,
         ).replace("fontSize={0.3}", "fontSize={0.34}", 1)
         rooms_tsx.write_text(rtext, encoding="utf-8")
+        patched += 1
+
+# 7. Display-only Site alias: show NetBox's real Site "Tel Aviv" as "DC01"
+#    everywhere in the UI, without renaming anything in NetBox. The alias is
+#    applied once, at the client-facing edge (the Site list the UI reads its
+#    name from) - every title/menu/tooltip/marker already renders that same
+#    field, so none of them need their own patch. The reverse map is applied
+#    at the three leaf functions that take a client-supplied site name back
+#    into a real NetBox GraphQL/REST query, so NetBox itself is still asked
+#    about "Tel Aviv", never the alias.
+if nb_ts.exists():
+    atext = nb_ts.read_text(encoding="utf-8")
+    if "SITE_DISPLAY_ALIAS" not in atext and "export function normalizeRawSites" in atext:
+        alias_helpers = """// Cosmetic Site-name alias for this lab: NetBox's real Site is "Tel Aviv"
+// (seed data), shown in the UI as "DC01" to match the lab's own naming.
+// NetBox itself (and the generated floor-plan layout file) still only ever
+// knows "Tel Aviv" - translate back via realSiteName() before any query.
+const SITE_DISPLAY_ALIAS: Record<string, string> = { 'Tel Aviv': 'DC01' }
+const SITE_REAL_NAME: Record<string, string> = Object.fromEntries(
+  Object.entries(SITE_DISPLAY_ALIAS).map(([real, display]) => [display, real]),
+)
+function displaySiteName(name: string): string {
+  return SITE_DISPLAY_ALIAS[name] ?? name
+}
+function realSiteName(name: string): string {
+  return SITE_REAL_NAME[name] ?? name
+}
+
+export function normalizeRawSites"""
+        atext = atext.replace("export function normalizeRawSites", alias_helpers, 1)
+        atext = atext.replace("      name: s.name,\n", "      name: displaySiteName(s.name),\n", 1)
+        for fn_sig in ("getSiteRacks(site) {", "getSiteCables(site) {", "getSitePower(site) {"):
+            atext = atext.replace(
+                f"async {fn_sig}\n",
+                f"async {fn_sig}\n      site = realSiteName(site)\n",
+                1,
+            )
+        nb_ts.write_text(atext, encoding="utf-8")
+        patched += 1
+
+# 8. formatLocationPath (patch 5) should skip the "Server-Room-01" level, so
+#    a row reads "DC01 / POD-2 / ROW-B", not "DC01 / Server-Room-01 / POD-2 / ROW-B"
+if nb_ts.exists():
+    ltext = nb_ts.read_text(encoding="utf-8")
+    old_push = "  while (cur && typeof cur.name === 'string') {\n    parts.push(cur.name)\n    cur = cur.parent"
+    if old_push in ltext:
+        ltext = ltext.replace(
+            old_push,
+            "  while (cur && typeof cur.name === 'string') {\n"
+            "    if (cur.name !== 'Server-Room-01') parts.push(cur.name)\n"
+            "    cur = cur.parent",
+            1,
+        )
+        nb_ts.write_text(ltext, encoding="utf-8")
+        patched += 1
+
+# 9. Shorten + tighten the per-row floating stats label ("<row> — N racks ·
+#    M/N devices active") so it no longer overlaps the room/POD billboard
+#    signs (patch 6) or neighboring row labels in the top-down view - it
+#    sits in a ~1.2m gap between them, so both a shorter string and a
+#    smaller font matter.
+site_level_tsx = web / "scene" / "SiteLevel.tsx"
+if site_level_tsx.exists():
+    stext = site_level_tsx.read_text(encoding="utf-8")
+    old_text_line = (
+        "          text: `${location || 'unassigned'} — ${s.rackCount} racks · "
+        "${s.activeDeviceCount}/${s.deviceCount} devices active`,"
+    )
+    if old_text_line in stext:
+        stext = stext.replace(
+            old_text_line,
+            "          text: `${s.activeDeviceCount}/${s.deviceCount} active`,",
+            1,
+        ).replace(
+            '<Text fontSize={0.22} color={theme.text.secondary} anchorX="center" anchorY="bottom">',
+            '<Text fontSize={0.15} color={theme.text.secondary} anchorX="center" anchorY="bottom">',
+            1,
+        )
+        site_level_tsx.write_text(stext, encoding="utf-8")
         patched += 1
 
 print(f"   Applied Israel map, DC01/POD hierarchy & LAN HTTP patches across {patched} file(s).")
@@ -277,7 +359,7 @@ for idx, rname in enumerate(("B05", "B06", "B07", "B08")):
 rooms = [
     {
         "id": "dc01-server-room-01",
-        "name": "DC01 · Server-Room-01",
+        "name": "DC01",
         "bounds": {"x": 0.0, "z": -3.85, "width": 9.4, "depth": 0.7},
         "color": "#0284c7",
     },
@@ -327,7 +409,14 @@ layout_doc = {
     "floor": {"width": 12.6, "depth": 9.4},
 }
 
-out_file = layouts_dir / f"{urllib.parse.quote(site.name, safe='')}.json"
+# Saved under the UI's displayed Site name (see patch_net3d_for_lab's Site
+# alias), not the real NetBox name, since that's what the viewer requests the
+# layout as. Clean up a stale file under the real name from before this alias.
+display_name = "DC01" if site.name == "Tel Aviv" else site.name
+stale_file = layouts_dir / f"{urllib.parse.quote(site.name, safe='')}.json"
+out_file = layouts_dir / f"{urllib.parse.quote(display_name, safe='')}.json"
+if stale_file != out_file and stale_file.exists():
+    stale_file.unlink()
 out_file.write_text(json.dumps(layout_doc, indent=2), encoding="utf-8")
 print(f"   Generated 3D floor plan ({len(rack_overrides)} racks across POD-1 & POD-2) -> {out_file.name}")
 PY
