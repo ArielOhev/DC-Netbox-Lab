@@ -283,6 +283,23 @@ if power_overlay_ts.exists():
         power_overlay_ts.write_text(ptext, encoding="utf-8")
         patched += 1
 
+# 11. Widen the Power Legend panel and give its "feed spec" row an explicit
+#     gap: that row's value (e.g. "400V three-phase · 630A") is long enough
+#     to nearly fill the panel's old 230px width, so space-between left
+#     the label and value touching with no visible gap.
+power_legend_tsx = web / "components" / "PowerLegend.tsx"
+if power_legend_tsx.exists():
+    ltext = power_legend_tsx.read_text(encoding="utf-8")
+    if "width: 230," in ltext and "<span>feed spec</span>" in ltext:
+        ltext = ltext.replace("width: 230,", "width: 260,", 1)
+        ltext = ltext.replace(
+            "<div style={{ ...row, color: theme.text.primary }}>\n          <span>feed spec</span>",
+            "<div style={{ ...row, color: theme.text.primary, gap: 8 }}>\n          <span>feed spec</span>",
+            1,
+        )
+        power_legend_tsx.write_text(ltext, encoding="utf-8")
+        patched += 1
+
 print(f"   Applied Israel map, DC01/POD hierarchy & LAN HTTP patches across {patched} file(s).")
 PY
 }
