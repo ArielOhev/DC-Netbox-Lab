@@ -29,9 +29,11 @@ Idempotently creates, for the whole site:
   the Busway's "Input" port's own type), power_port set to that Busway's
   "Input" PowerPort.
 
-Also tears down the old model if it's still there: the 32 PowerPanels,
-their 32 PowerFeeds (and the Cables terminated on them), and the
-"fed_from" CustomField definition itself.
+Also tears down the old model if it's still there: the 32 per-rack
+PowerPanels, their 32 PowerFeeds (and the Cables terminated on them), and
+the "fed_from" CustomField definition itself. The two building-level
+panels MSB-A/MSB-B (BUILDING_PANEL_NAMES) and their feeds are created by
+hand in the UI and are never deleted here.
 
 No Cables are created here - UPS->Busway and Outlet->PDU cabling is
 scripts/create_power_cables.py.
@@ -60,6 +62,11 @@ UPS_DEVICE_TYPE_SLUG = "apc-galaxy-vs-20kva"
 BUSWAY_DEVICE_TYPE_SLUG = "starline-track-busway-400a"
 PDU_DEVICE_TYPE_MODEL = "AP8886"
 RACK_NAMES = [f"{row}{n:02d}" for row in ("A", "B") for n in range(1, 9)]
+
+# Building-level main switchboards feeding UPS-A/UPS-B (docs/design.md
+# section 4). Created by hand in the NetBox UI, never by this script - listed
+# here only so the old-model teardown below leaves them alone.
+BUILDING_PANEL_NAMES = {"MSB-A", "MSB-B"}
 
 # Matches the Rack PDU's own power port type, not the Busway's "Input" port
 PDU_OUTLET_TYPE = "iec-60309-3p-n-e-9h"
@@ -136,11 +143,25 @@ def update_if_changed(
 
 
 def teardown_old_tap_off_model(nb: pynetbox.api, counters: Counters) -> None:
-    """Delete whatever's left of the old PowerPanel/PowerFeed/fed_from
-    model: the Cables terminated on a PowerFeed, the PowerFeeds, the
-    PowerPanels, then the fed_from CustomField definition itself. A no-op
-    once all of it is already gone."""
-    feeds = list(nb.dcim.power_feeds.all())
+    """Delete whatever's left of the old per-rack PowerPanel/PowerFeed/
+    fed_from model: the Cables terminated on its PowerFeeds, the
+    PowerFeeds, the PowerPanels, then the fed_from CustomField definition
+    itself. A no-op once all of it is already gone.
+
+    The building-level panels in BUILDING_PANEL_NAMES (and their feeds and
+    cables) are created by hand in the NetBox UI, not by this script, and
+    are never touched here - only panels outside that set are old ones."""
+    old_panels = [
+        panel
+        for panel in nb.dcim.power_panels.all()
+        if panel.name not in BUILDING_PANEL_NAMES
+    ]
+    old_panel_ids = [panel.id for panel in old_panels]
+    feeds = (
+        list(nb.dcim.power_feeds.filter(power_panel_id=old_panel_ids))
+        if old_panel_ids
+        else []
+    )
     cable_ids = [feed.cable.id for feed in feeds if feed.cable]
     if cable_ids:
         nb.dcim.cables.filter(id=cable_ids).delete()
@@ -152,11 +173,10 @@ def teardown_old_tap_off_model(nb: pynetbox.api, counters: Counters) -> None:
         counters.deleted += len(feeds)
         print(f"  deleted {len(feeds)} old PowerFeed(s)")
 
-    panels = list(nb.dcim.power_panels.all())
-    if panels:
-        nb.dcim.power_panels.filter(id=[panel.id for panel in panels]).delete()
-        counters.deleted += len(panels)
-        print(f"  deleted {len(panels)} old PowerPanel(s)")
+    if old_panels:
+        nb.dcim.power_panels.filter(id=old_panel_ids).delete()
+        counters.deleted += len(old_panels)
+        print(f"  deleted {len(old_panels)} old PowerPanel(s)")
 
     field = nb.extras.custom_fields.get(name=FED_FROM_FIELD_NAME)
     if field is not None:

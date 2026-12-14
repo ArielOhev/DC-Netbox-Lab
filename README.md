@@ -7,7 +7,7 @@
 >
 > 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IP plan, stages and gates).
 
-**Status as of this commit:** Stages 0–5 are built and verified against the real NetBox on `dc-lab-srv` — environment, hierarchy, all 16 rack elevations, the full A/B power chain (UPS → Busway → tap-off outlet → PDU → device), and a dynamic Ansible inventory with 3 audit reports. Stage 6 (live discovery with NetBox Diode against `Switch_Test`) is next. See [Known gaps](#known-gaps) for what's intentionally left open.
+**Status as of this commit:** Stages 0–5 are built and verified against the real NetBox on `dc-lab-srv` — environment, hierarchy, all 16 rack elevations, the full A/B power chain (building switchboard → Power Feed → UPS → Busway → tap-off outlet → PDU → device), and a dynamic Ansible inventory with 3 audit reports. Stage 6 (live discovery with NetBox Diode against `Switch_Test`) is next. See [Known gaps](#known-gaps) for what's intentionally left open.
 
 ---
 
@@ -31,7 +31,7 @@ In real data centers, inventory drifts: devices get racked, cabled and powered o
 | Racks | 2 PODs × 2 rows × 4 racks = 16 racks. A rack is just named by its own number (`A01`–`A08`, `B01`–`B08`, sequential site-wide) — the Row/POD it's in is tracked by NetBox's own Location field, not baked into the name |
 | Per rack | 1 ToR switch, 2–3 placeholder servers, 2 rack PDUs (`<rack>-left-PDU` / `<rack>-right-PDU`, 0U, rear, vertical) |
 | Network | Core pair, one in the first rack of each POD. Each ToR has 2 uplinks, one to each Core — 32 uplink cables in total. |
-| Power | Two fully separate, Active-Active sides, modeled on a real busway tap-off: **UPS → Busway → tap-off PowerOutlet (one per rack per side) → Rack PDU**, every hop a real Cable. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
+| Power | Two fully separate, Active-Active sides, modeled on a real busway tap-off: **Building switchboard (Power Panel) → Power Feed → UPS → Busway → tap-off PowerOutlet (one per rack per side) → Rack PDU**, every hop a real Cable. The A side always feeds each rack's left-side gear, the B side its right-side gear. |
 
 Full naming conventions are in [docs/design.md](docs/design.md).
 
@@ -39,6 +39,7 @@ Full naming conventions are in [docs/design.md](docs/design.md).
 
 Matching how a real track busway (e.g. Starline) feeds racks through tap-off boxes, every hop is modeled as a real, cable-terminable NetBox object - no custom field bridging a gap:
 
+- **Building supply:** two separate main switchboards, `MSB-A`/`MSB-B` (Power Panels at building level), each with one Power Feed cabled into its UPS's `Input` port - no single point of failure above the UPS.
 - **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables. Both live in the server room — there is no separate electrical room in this lab.
 - **Busway → tap-off** is a Device-level PowerOutlet directly on the Busway (one per rack per side, `<rack>-L`/`<rack>-R`), not from its shared DeviceType template, since Busway-A and Busway-B each need a different 16-outlet set. Cabled straight to that rack's PDU.
 - Both sides are Active-Active, not primary/redundant — each side's UPS/Busway/PDU chain is fully independent and active at all times.
@@ -128,7 +129,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [x] **Stage 1 — NetBox & API:** NetBox 4.x in Docker, API token v2, Python venv, `netbox.netbox` collection. *Check:* UI at `http://192.168.1.80:8000`, Python and Ansible both reach the API.
 - [x] **Stage 2 — Hierarchy & racks:** region, site, nested locations and 16 racks from YAML via Python. *Check:* second run reports 0 changes.
 - [x] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
-- [x] **Stage 4 — Power & cabling:** full UPS→Busway→tap-off PowerOutlet→PDU→device power chain, every hop a real Cable, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and from there its feeding Busway's tap-off outlet; all 4 scripts idempotent.
+- [x] **Stage 4 — Power & cabling:** full building switchboard→Feed→UPS→Busway→tap-off PowerOutlet→PDU→device power chain, every hop a real Cable, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and from there its feeding Busway's tap-off outlet; all 4 scripts idempotent.
 - [x] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/location/rack/role/manufacturer/tag (no live devices - Stage 6 does that), plus 3 REST-API-only audit reports (power redundancy, rack weight, data quality). *Check:* `ansible-inventory --graph` shows NetBox groups and real `ansible_host` values; all 3 reports run with correct pass/fail behavior.
 - [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
