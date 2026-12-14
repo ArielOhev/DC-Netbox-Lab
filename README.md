@@ -39,7 +39,7 @@ Full naming conventions are in [docs/design.md](docs/design.md).
 
 Matching how a real track busway (e.g. Starline) feeds racks through tap-off boxes, every hop is modeled as a real, cable-terminable NetBox object - no custom field bridging a gap:
 
-- **Building supply:** two separate main switchboards, `MSB-A`/`MSB-B` (Power Panels at building level), each with one Power Feed cabled into its UPS's `Input` port - no single point of failure above the UPS.
+- **Building supply:** two separate main switchboards, `Power-A`/`Power-B` (Power Panels at building level), each with one Power Feed cabled into its UPS's `Input` port - no single point of failure above the UPS.
 - **UPS** and **Busway** are Devices (with power ports and outlets), connected by real power cables. Both live in the server room — there is no separate electrical room in this lab.
 - **Busway → tap-off** is a Device-level PowerOutlet directly on the Busway (one per rack per side, `<rack>-L`/`<rack>-R`), not from its shared DeviceType template, since Busway-A and Busway-B each need a different 16-outlet set. Cabled straight to that rack's PDU.
 - Both sides are Active-Active, not primary/redundant — each side's UPS/Busway/PDU chain is fully independent and active at all times.
