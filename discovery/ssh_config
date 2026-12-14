@@ -1,0 +1,13 @@
+# Stage 6: OpenSSH client compatibility options for Cisco IOSvL2 in EVE-NG.
+#
+# Mounted into the Orb Agent container at /opt/orb/ssh_config and also passed
+# to Ansible's SSH transport for live lab switches (192.168.1.90-99). IOSvL2
+# only offers legacy SHA-1 Diffie-Hellman key exchange and ssh-rsa host keys,
+# which modern OpenSSH disables by default. Scoped strictly to 192.168.1.9*.
+Host 192.168.1.9*
+    KexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,diffie-hellman-group1-sha1
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa
+    Ciphers +aes128-cbc,3des-cbc,aes192-cbc,aes256-cbc
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null

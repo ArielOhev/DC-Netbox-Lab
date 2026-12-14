@@ -34,6 +34,19 @@ NETBOX_SSL_VERIFY="$(grep -E '^NETBOX_SSL_VERIFY=' "${_load_env_file}" | cut -d=
 NETBOX_SSL_VERIFY="${NETBOX_SSL_VERIFY:-false}"
 export NETBOX_SSL_VERIFY
 
+# Stage 6: optional SSH credentials for live EVE-NG switches (Switch_Test)
+_load_env_sw_user="$(grep -E '^SWITCH_USERNAME=' "${_load_env_file}" | cut -d= -f2- | tr -d '"'"'"'' || true)"
+if [ -n "${_load_env_sw_user}" ]; then
+    SWITCH_USERNAME="${_load_env_sw_user}"
+    export SWITCH_USERNAME
+fi
+
+_load_env_sw_pass="$(grep -E '^SWITCH_PASSWORD=' "${_load_env_file}" | cut -d= -f2- | tr -d '"'"'"'' || true)"
+if [ -n "${_load_env_sw_pass}" ]; then
+    SWITCH_PASSWORD="${_load_env_sw_pass}"
+    export SWITCH_PASSWORD
+fi
+
 echo "Loaded NETBOX_API=${NETBOX_API} (NETBOX_TOKEN and NETBOX_SSL_VERIFY set, not printed)"
 
-unset _load_env_repo_root _load_env_file
+unset _load_env_repo_root _load_env_file _load_env_sw_user _load_env_sw_pass

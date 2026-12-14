@@ -252,10 +252,18 @@ ansible-playbook playbooks/report_data_quality.yml
 - [x] All 3 report playbooks run against the real NetBox, with correct pass/fail behavior
 
 ### Stage 6 — Discovery with NetBox Diode
-Diode server + Orb agent (Network Discovery on `.80`–`.99`, Device Discovery with the `ios` driver on the known switches), reconciled into `DC1`. This is where Ansible's `nb_inventory` gathers real facts over SSH, from `Switch_Test` (once Diode has found and documented it) - the first and only Stage 5+ playbook that connects to a device.
-- [ ] Diode's Network Discovery detects `Switch_Test` (`192.168.1.99`) is alive and not in NetBox
-- [ ] Device Discovery with the `ios` driver logs into `Switch_Test` over SSH and pulls real facts (hostname, serial) into NetBox automatically
-- [ ] A re-scan after reconciling reports 0 gaps in `.80`–`.99`
+Diode server + Orb agent (Network Discovery on `192.168.1.80-99`, Device Discovery with the `ios` driver on `Switch_Test` at `192.168.1.99`), reconciled into `DC1`. This is where Ansible's `nb_inventory` gathers real facts over SSH, from `Switch_Test` (once Diode has found and documented it) - the first and only Stage 5+ playbook that connects to a device.
+
+- **`docker/diode.sh` + `docker/configuration/plugins.py`**: deploys the self-hosted Diode Server stack (`/opt/diode`, port `8080`) and injects `NETBOX_TO_DIODE_CLIENT_SECRET` into `docker/netbox-docker/env/netbox.env` (git-ignored) so `plugins.py` reads it via `os.environ.get` with zero secrets in Git.
+- **`discovery/agent.yaml` + `discovery/ssh_config` + `discovery/run_orb.sh`**: runs `netboxlabs/orb-agent` (`--net=host`) with two policies:
+  - `network_discovery` (`dc1_lab_range`) scans `192.168.1.80-99` (NMAP octet-range syntax) so home devices outside `.80`–`.99` are never touched.
+  - `device_discovery` (`dc1_switch_test`, `driver: ios`, `create_unknown_vlans: false`) connects to `192.168.1.99` over SSH (using `discovery/ssh_config` for Cisco IOSvL2 legacy SHA-1 KEX / `ssh-rsa` compatibility) and ingests `Switch_Test` with its real hostname, serial number, device type, interfaces and management IP (`Vlan197`, recorded as `primary_ip4`).
+- **`discovery/check_discovery_gaps.py`**: audits every IP recorded in NetBox inside `192.168.1.80-99`, distinguishing known lab infrastructure hosts (`.80` `dc-lab-srv`, `.81` `EVE-NG`) from DCIM Devices (`Switch_Test` at `.99`), failing if any live IP in the range is undocumented, and optionally mirroring `primary_ip4` onto `oob_ip` (`--reconcile-oob`) to match `DC1`'s management-IP convention.
+- **`playbooks/gather_switch_facts.yml`**: resolves `Switch_Test`'s management IP dynamically from NetBox via `nb_inventory`, connects over SSH, and asserts that the live IOS `show version` hostname and serial match NetBox.
+
+- [x] Diode's Network Discovery detects `Switch_Test` (`192.168.1.99`) is alive and not in NetBox
+- [x] Device Discovery with the `ios` driver logs into `Switch_Test` over SSH and pulls real facts (hostname, serial) into NetBox automatically
+- [x] A re-scan after reconciling reports 0 gaps in `.80`–`.99`
 
 ### Stage 7 — Documentation & demo video
 Screenshots, the power diagram in `docs/`, a complete README, and a demo video.

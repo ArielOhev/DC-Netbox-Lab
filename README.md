@@ -7,7 +7,7 @@
 >
 > 📐 Full design: [docs/design.md](docs/design.md) (hierarchy, naming, power chain, IP plan, stages and gates).
 
-**Status as of this commit:** Stages 0–5 are built and verified against the real NetBox on `dc-lab-srv` — environment, hierarchy, all 16 rack elevations, the full A/B power chain (building switchboard → Power Feed → UPS → Busway → tap-off outlet → PDU → device), and a dynamic Ansible inventory with 3 audit reports. Stage 6 (live discovery with NetBox Diode against `Switch_Test`) is next. See [Known gaps](#known-gaps) for what's intentionally left open.
+**Status as of this commit:** Stages 0–6 are built and verified against the real NetBox on `dc-lab-srv` — environment, hierarchy, all 16 rack elevations, the full A/B power chain (building switchboard → Power Feed → UPS → Busway → tap-off outlet → PDU → device), a dynamic Ansible inventory with 3 audit reports, and live network + SSH device discovery with NetBox Diode against `Switch_Test` (`192.168.1.99`) in EVE-NG. Stage 7 (final screenshots & demo video) is next. See [Known gaps](#known-gaps) for what's intentionally left open.
 
 ---
 
@@ -102,13 +102,13 @@ Both read the same files in `data/` and the same token from `.env`.
 
 ```text
 DC-Netbox-Lab/
-├── docker/            # netbox.sh + compose override for netbox-docker (pinned); Dockerfile-Plugins builds in Diode + Topology View
+├── docker/            # netbox.sh + diode.sh + compose override for netbox-docker (pinned); Dockerfile-Plugins builds in Diode + Topology View
 ├── data/              # DC1 source data: sites.yml, racks.yml, power.yml, devices.yml, cables.yml
-├── scripts/           # Idempotent Python (pynetbox) provisioning scripts
-├── playbooks/         # Ansible playbooks: NetBox API checks, audit reports (+ filter_plugins/)
+├── scripts/           # Idempotent Python (pynetbox) provisioning & power-audit scripts
+├── playbooks/         # Ansible playbooks: NetBox API checks, audit reports (+ filter_plugins/), live SSH facts
 ├── inventory/         # Ansible nb_inventory configuration
 ├── reports/           # Report CSV output (git-ignored) - see docs/examples/ for samples
-├── discovery/         # Diode reconciliation helpers (see docs/design.md)
+├── discovery/         # Stage 6: Orb Agent config (agent.yaml, ssh_config, run_orb.sh) + gap/reconciliation check
 ├── docs/
 │   ├── design.md      # DC1 design reference
 │   ├── examples/      # Committed sample report CSVs (reports/ itself is git-ignored)
@@ -131,7 +131,7 @@ Each stage is closed only after its gate check passes on the lab server. Full ga
 - [x] **Stage 3 — Devices:** manufacturers, device types, roles, ToR, Core and servers at exact U positions. *Check:* all 16 rack elevations populated.
 - [x] **Stage 4 — Power & cabling:** full building switchboard→Feed→UPS→Busway→tap-off PowerOutlet→PDU→device power chain, every hop a real Cable, Active-Active (no VLAN/uplink cabling in this lab). *Check:* power trace from every device's power port reaches its rack's left/right PDU and from there its feeding Busway's tap-off outlet; all 4 scripts idempotent.
 - [x] **Stage 5 — Ansible inventory & reports:** `nb_inventory` grouped by site/location/rack/role/manufacturer/tag (no live devices - Stage 6 does that), plus 3 REST-API-only audit reports (power redundancy, rack weight, data quality). *Check:* `ansible-inventory --graph` shows NetBox groups and real `ansible_host` values; all 3 reports run with correct pass/fail behavior.
-- [ ] **Stage 6 — Discovery with NetBox Diode:** detect `Switch_Test`, pull its real facts in automatically via Device Discovery. *Check:* re-scan shows 0 gaps.
+- [x] **Stage 6 — Discovery with NetBox Diode:** self-hosted Diode server + Orb Agent (`network_discovery` on `192.168.1.80-99` + `device_discovery` `ios` driver over SSH), detecting `Switch_Test` (`.99`) in EVE-NG and pulling its real facts into NetBox. *Check:* `check_discovery_gaps.py` reports 0 undocumented gaps, and `gather_switch_facts.yml` pulls live IOS facts via `nb_inventory`.
 - [ ] **Stage 7 — Documentation & demo video:** screenshots, power diagram and a 3–4 minute demo video.
 
 ---
@@ -186,6 +186,23 @@ ansible-galaxy collection install -r requirements.yml
 ```bash
 python scripts/check_netbox.py             # Python (pynetbox) reaches the API
 ansible-playbook playbooks/check_netbox.yml  # Ansible reaches the API
+```
+
+### 5. Live discovery with NetBox Diode (Stage 6)
+
+```bash
+./docker/diode.sh install       # download Diode quickstart into /opt/diode & generate OAuth2 secrets
+./docker/diode.sh up            # start Diode server on port 8080
+./docker/diode.sh wire-netbox   # store netbox-to-diode secret in netbox.env (git-ignored) and recreate NetBox
+```
+
+Then in NetBox UI → **Diode → Client Credentials → + Add a Credential**, create Orb Agent credentials and paste `DIODE_CLIENT_ID`, `DIODE_CLIENT_SECRET`, `SWITCH_USERNAME`, and `SWITCH_PASSWORD` into `.env`:
+
+```bash
+./discovery/run_orb.sh                                 # scan 192.168.1.80-99 + SSH discover Switch_Test (.99)
+python discovery/check_discovery_gaps.py --reconcile-oob  # verify 0 undocumented gaps in .80-.99
+source scripts/load_env.sh
+ansible-playbook playbooks/gather_switch_facts.yml     # gather live IOS facts over SSH via nb_inventory
 ```
 
 ---
