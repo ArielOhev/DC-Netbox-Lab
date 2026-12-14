@@ -1,0 +1,70 @@
+# Stage 6: NetBox Discovery (Orb Agent) configuration for DC-Netbox-Lab.
+#
+# Runs two discovery policies against the isolated lab range (192.168.1.80-99)
+# and sends results over gRPC to the self-hosted Diode server on dc-lab-srv:
+#
+# 1. network_discovery (NMAP): scans ONLY 192.168.1.80-99 (NMAP octet-range
+#    syntax) so home-network devices on the rest of 192.168.1.0/24 are never
+#    scanned or ingested. Detects any live host (including Switch_Test at .99)
+#    with no login required.
+# 2. device_discovery (NAPALM `ios` driver): logs into live EVE-NG Cisco
+#    IOSvL2 switches over SSH and pulls real facts (hostname, serial number,
+#    device type, interfaces and management IP) straight into NetBox under
+#    Site "Tel Aviv" / Location "DC01".
+#
+# Secrets (DIODE_CLIENT_ID, DIODE_CLIENT_SECRET, SWITCH_USERNAME,
+# SWITCH_PASSWORD) come from .env at runtime - never hardcoded here.
+# Run via: ./discovery/run_orb.sh
+orb:
+  config_manager:
+    active: local
+  backends:
+    common:
+      diode:
+        target: grpc://192.168.1.80:8080/diode
+        client_id: ${DIODE_CLIENT_ID}
+        client_secret: ${DIODE_CLIENT_SECRET}
+        agent_name: dc1_lab_agent
+    network_discovery:
+    device_discovery:
+
+  policies:
+    network_discovery:
+      dc1_lab_range:
+        config:
+          timeout: 5
+          defaults:
+            description: "Discovered by Diode Network Discovery"
+            tags:
+              - diode-discovered
+        scope:
+          targets:
+            - "192.168.1.80-99"
+          icmp_echo: true
+          ports:
+            - 22
+            - 80
+            - 443
+            - 8000
+
+    device_discovery:
+      dc1_switch_test:
+        config:
+          options:
+            platform_omit_version: false
+            # VLANs are intentionally out of scope for DC1 (docs/design.md).
+            create_unknown_vlans: false
+          defaults:
+            site: "Tel Aviv"
+            location: "DC01"
+            role: "Access Switch"
+            tags:
+              - diode-discovered
+        scope:
+          - driver: ios
+            hostname: "192.168.1.99"
+            username: ${SWITCH_USERNAME}
+            password: ${SWITCH_PASSWORD}
+            optional_args:
+              ssh_config_file: /opt/orb/ssh_config
+              global_delay_factor: 2

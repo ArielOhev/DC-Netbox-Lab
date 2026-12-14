@@ -1,0 +1,171 @@
+---
+# Stage 6: connect to a live discovered switch (`Switch_Test`) over SSH using
+# NetBox (`inventory/netbox.yml`, `nb_inventory`) as the dynamic inventory,
+# gather real Cisco IOS facts directly from the switch, and confirm they match
+# what NetBox Diode discovered.
+#
+# Unlike Stage 5's report playbooks (which were `connection: local` against
+# NetBox's REST API because DC1's 10.10.x.x modeled switches aren't live),
+# this playbook actually logs into `Switch_Test` (`192.168.1.99`) in EVE-NG
+# over SSH, resolving `ansible_host` straight from NetBox.
+#
+# Usage (from the repo root, with the venv active):
+#   source scripts/load_env.sh
+#   ansible-playbook playbooks/gather_switch_facts.yml
+- name: Gather live IOS facts over SSH from Diode-discovered switches
+  hosts: "{{ target_hosts | default('Switch_Test') }}"
+  connection: local
+  gather_facts: false
+
+  vars:
+    env_file: "{{ playbook_dir }}/../.env"
+    ssh_config_file: "{{ playbook_dir }}/../discovery/ssh_config"
+    switch_user: "{{ lookup('ansible.builtin.env', 'SWITCH_USERNAME') | default(lookup('ansible.builtin.ini', 'SWITCH_USERNAME', file=env_file, type='properties'), true) }}"
+    switch_pass: "{{ lookup('ansible.builtin.env', 'SWITCH_PASSWORD') | default(lookup('ansible.builtin.ini', 'SWITCH_PASSWORD', file=env_file, type='properties'), true) }}"
+    # nb_inventory sets ansible_host from oob_ip when oob_ip_as_primary_ip=true,
+    # falling back to primary_ip4 when oob_ip is unset. Support both cleanly.
+    target_ip: "{{ (ansible_host | default('', true)) | regex_replace('/.*$', '') }}"
+
+  tasks:
+    - name: Verify NetBox inventory supplied a reachable management IP for {{ inventory_hostname }}
+      ansible.builtin.assert:
+        that:
+          - target_ip | length > 0
+          - switch_user | length > 0
+          - switch_pass | length > 0
+          - "'replace_with' not in switch_pass"
+        fail_msg: >-
+          Missing management IP from NetBox nb_inventory (target_ip={{ target_ip | default('empty') }})
+          or SWITCH_USERNAME/SWITCH_PASSWORD in .env. Ensure Switch_Test was discovered by Diode
+          and `source scripts/load_env.sh` was run.
+
+    - name: Pull live `show version` facts over SSH from {{ inventory_hostname }} ({{ target_ip }})
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json
+            import os
+            import re
+            import subprocess
+            import sys
+
+            # Use OpenSSH with BatchMode=no via PTY/askpass-free paramiko or sshpass fallback.
+            host = os.environ["TARGET_IP"]
+            user = os.environ["SWITCH_USER"]
+            password = os.environ["SWITCH_PASS"]
+            ssh_cfg = os.environ["SSH_CFG"]
+
+            output = ""
+            # Prefer paramiko if installed, else Python pty driving system `ssh -F discovery/ssh_config`.
+            try:
+                import paramiko  # type: ignore
+                client = paramiko.SSHClient()
+                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                client.connect(
+                    hostname=host,
+                    username=user,
+                    password=password,
+                    look_for_keys=False,
+                    allow_agent=False,
+                    timeout=15,
+                    disabled_algorithms={},
+                )
+                _, stdout, stderr = client.exec_command("show version")
+                output = stdout.read().decode("utf-8", errors="replace")
+                client.close()
+            except Exception:
+                import pty
+                import select
+                import time
+
+                pid, fd = pty.fork()
+                if pid == 0:
+                    os.execvp(
+                        "ssh",
+                        [
+                            "ssh",
+                            "-F",
+                            ssh_cfg,
+                            "-o",
+                            "PubkeyAuthentication=no",
+                            "-o",
+                            "PreferredAuthentications=password,keyboard-interactive",
+                            "-o",
+                            "ConnectTimeout=15",
+                            f"{user}@{host}",
+                            "show version",
+                        ],
+                    )
+                buf = b""
+                sent_pw = False
+                deadline = time.time() + 25
+                while time.time() < deadline:
+                    rlist, _, _ = select.select([fd], [], [], 0.5)
+                    if not rlist:
+                        continue
+                    try:
+                        chunk = os.read(fd, 4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+                    if (not sent_pw) and (b"assword:" in buf):
+                        os.write(fd, (password + "\n").encode("utf-8"))
+                        sent_pw = True
+                _, status = os.waitpid(pid, 0)
+                text = buf.decode("utf-8", errors="replace")
+                if "assword:" in text:
+                    text = text.split("assword:", 1)[1].lstrip()
+                if os.WEXITSTATUS(status) != 0 and "Cisco IOS Software" not in text:
+                    sys.stderr.write(text)
+                    sys.exit(1)
+                output = text
+
+            version_match = re.search(r"Cisco IOS Software,\s*([^\r\n]+)", output)
+            uptime_match = re.search(r"^(\S+)\s+uptime is\s+([^\r\n]+)", output, re.MULTILINE)
+            serial_match = re.search(r"Processor board ID\s+(\S+)", output)
+
+            facts = {
+                "hostname": uptime_match.group(1) if uptime_match else "",
+                "uptime": uptime_match.group(2).strip() if uptime_match else "",
+                "ios_version": version_match.group(1).strip() if version_match else "",
+                "serial": serial_match.group(1).strip() if serial_match else "",
+            }
+            if not facts["ios_version"] and not facts["serial"]:
+                sys.stderr.write("Failed to parse IOS `show version` output:\n" + output)
+                sys.exit(1)
+            print(json.dumps(facts))
+      environment:
+        TARGET_IP: "{{ target_ip }}"
+        SWITCH_USER: "{{ switch_user }}"
+        SWITCH_PASS: "{{ switch_pass }}"
+        SSH_CFG: "{{ ssh_config_file }}"
+      register: live_ssh_result
+      changed_when: false
+      no_log: false
+
+    - name: Parse live SSH facts
+      ansible.builtin.set_fact:
+        live_facts: "{{ live_ssh_result.stdout | from_json }}"
+
+    - name: Show live IOS facts vs. NetBox dynamic inventory ({{ inventory_hostname }})
+      ansible.builtin.debug:
+        msg:
+          inventory_hostname_in_netbox: "{{ inventory_hostname }}"
+          management_ip_from_netbox: "{{ target_ip }}"
+          live_ssh_hostname: "{{ live_facts.hostname }}"
+          live_ssh_serial: "{{ live_facts.serial }}"
+          live_ios_version: "{{ live_facts.ios_version }}"
+          live_uptime: "{{ live_facts.uptime }}"
+
+    - name: Assert live switch hostname matches NetBox discovered device
+      ansible.builtin.assert:
+        that:
+          - live_facts.hostname | lower == inventory_hostname | lower
+          - live_facts.serial | length > 0
+        fail_msg: >-
+          Live SSH hostname ({{ live_facts.hostname }}) or serial ({{ live_facts.serial }})
+          did not match NetBox device {{ inventory_hostname }}.
