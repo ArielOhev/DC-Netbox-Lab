@@ -358,12 +358,6 @@ for idx, rname in enumerate(("B05", "B06", "B07", "B08")):
 
 rooms = [
     {
-        "id": "dc01-server-room-01",
-        "name": "DC01",
-        "bounds": {"x": 0.0, "z": -3.85, "width": 9.4, "depth": 0.7},
-        "color": "#0284c7",
-    },
-    {
         "id": "dc01-pod-1",
         "name": "POD-1",
         "bounds": {"x": -2.8, "z": 0.0, "width": 3.8, "depth": 5.2},
