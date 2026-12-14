@@ -1,7 +1,8 @@
 ---
 manufacturer: APC
-model: Galaxy VX 200kVA
-slug: apc-galaxy-vx-200kva
+model: Galaxy VL 200kVA
+slug: apc-galaxy-vl-200kva
+part_number: GVL200K500DS
 u_height: 0
 is_full_depth: true
 weight: 520
