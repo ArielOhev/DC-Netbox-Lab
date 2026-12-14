@@ -264,4 +264,4 @@ Intentional scope boundaries, not bugs:
 | :--- | :--- | :--- |
 | **Topology View** | Yes, in Stage 4 | Visualizes the UPS→Busway→PDU→device power chain (every hop a real Cable) and ToR↔Core cabling. |
 | **NetBox Diode** | Yes, in Stage 6 | Native NetBox discovery; no second scanning tool to run. |
-| **BGP Plugin** | No | `DC1`'s network is plain L2 (ToR dual-homed to both Cores, no routing protocol): the BGP plugin would model nothing real here. |
+
